@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>商店街ラッシュ やわらか3D見本</title>
+<style>
+html,body{margin:0;height:100%;background:#cfe9f5;font-family:"Hiragino Maru Gothic ProN",sans-serif;overflow:hidden}
+#c{display:block;width:100vw;height:100vh;touch-action:none}
+.ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:10px 8px calc(12px + env(safe-area-inset-bottom))}
+.ui button{background:#fff8ea;border:3px solid #8a5a3a;border-radius:16px;padding:8px 13px;font-family:inherit;font-weight:bold;color:#6a4026;font-size:14px;box-shadow:0 3px 0 #8a5a3a}
+.ui button.on{background:#ffcf6b}
+.ttl{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:13px;color:#6a4026;font-weight:bold;text-shadow:0 1px 0 #fff}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c"></canvas>
+<div class="ttl">やわらか3Dの見本（指でまわせる・2本指で拡大）</div>
+<div class="ui">
+  <button onclick="setMode('walk')">歩く</button><button onclick="setMode('joy')">喜ぶ</button><button onclick="setMode('sit')">座って食べる</button>
+  <button onclick="toggleNight()">昼／夜</button><button onclick="closeUp()">キャラに寄る</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const cv = document.getElementById('c');
+const R = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+R.setPixelRatio(Math.min(2, devicePixelRatio)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xbfe6f6); scene.fog = new THREE.Fog(0xbfe6f6, 60, 120);
+const envTex = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex;
+
+const cam = new THREE.PerspectiveCamera(28, 1, 0.5, 300); cam.position.set(26, 24, 30);
+const ctl = new OrbitControls(cam, cv); ctl.target.set(0, 2.2, 0); ctl.enableDamping = true; ctl.minDistance = 8; ctl.maxDistance = 70; ctl.maxPolarAngle = 1.3; ctl.update();
+
+const hemi = new THREE.HemisphereLight(0xdff2ff, 0xb8a27a, 1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.4); sun.position.set(-14, 26, 18); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left:-22, right:22, top:22, bottom:-22, near:1, far:80}); sun.shadow.radius = 6; sun.shadow.bias = -0.0004; scene.add(sun);
+
+// やわらかい質感（少しツヤ）
+const M = (c, r = 0.55, ex = {}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:r, metalness:0, envMapIntensity:0.55}, ex));
+const add = (geo, mat, x, y, z, parent = scene, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m; };
+const RB = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 5, r);
+
+// ===== 地面：芝生と石の小道 =====
+const grassTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#9ccf6e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(120,180,80,.5)' : 'rgba(180,220,120,.45)'; g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 1 + Math.random() * 2, Math.random() * 3, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 64), M(0xffffff, 0.9, {map:grassTex})); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const stoneMat = [M(0xe8dcc6, 0.8), M(0xd9ccb4, 0.8), M(0xf0e6d4, 0.8)];
+for (let x = -12; x <= 12; x += 1.55) for (let z = 4.2; z <= 9.5; z += 1.55) { const s = add(new THREE.CylinderGeometry(0.66 + Math.random() * 0.1, 0.7, 0.16, 18), stoneMat[Math.floor(Math.random() * 3)], x + (Math.random() - 0.5) * 0.3, 0.06, z + (Math.random() - 0.5) * 0.3, scene, false); s.scale.z = 0.9 + Math.random() * 0.15; }
+
+// ===== パン屋（丸みのある家） =====
+const shop = new THREE.Group(); scene.add(shop);
+const wallM = M(0xfff1dc, 0.7), brickM = M(0xd9806a, 0.75), woodM = M(0x9b6a43, 0.6), darkWoodM = M(0x7a4e30, 0.55), roofM = M(0xe0765a, 0.5), roofM2 = M(0xc95f48, 0.5);
+add(RB(10, 6.2, 7, 0.55), wallM, 0, 3.2, -2, shop);
+add(RB(10.3, 1.4, 7.3, 0.5), brickM, 0, 0.7, -2, shop);
+// 屋根（ふっくら2段）と煙突
+const roof = add(RB(11.4, 1.3, 8.4, 0.6), roofM, 0, 6.7, -2, shop);
+add(RB(9.6, 1.2, 6.6, 0.55), roofM2, 0, 7.8, -2, shop); add(RB(7.4, 1.0, 4.8, 0.5), roofM, 0, 8.7, -2, shop);
+add(RB(1.3, 2.4, 1.3, 0.35), M(0xb9876a, 0.7), 2.8, 9.4, -3.2, shop); add(RB(1.6, 0.4, 1.6, 0.2), M(0x8f6650, 0.7), 2.8, 10.6, -3.2, shop);
+// 窓（光るガラス）と窓辺の花
+const glassM = M(0xfff2c4, 0.15, {emissive:0xffc060, emissiveIntensity:0.35});
+const windows = [];
+for (const wx of [-3.1, 3.1]) {
+  add(RB(2.8, 2.6, 0.4, 0.25), darkWoodM, wx, 3.6, 1.55, shop);
+  windows.push(add(RB(2.3, 2.1, 0.3, 0.18), glassM, wx, 3.6, 1.68, shop, false));
+  add(RB(0.16, 2.1, 0.36, 0.06), darkWoodM, wx, 3.6, 1.72, shop); add(RB(2.3, 0.16, 0.36, 0.06), darkWoodM, wx, 3.6, 1.72, shop);
+  add(RB(2.9, 0.55, 0.7, 0.2), woodM, wx, 2.2, 1.85, shop);
+  for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(0.22, 16, 12), M([0xff8fa8, 0xffd166, 0xff6f61, 0xc49bff, 0xffffff][i], 0.5), wx - 1.1 + i * 0.55, 2.6, 1.95, shop);
+}
+// ドア
+add(RB(2.2, 3.6, 0.45, 0.4), darkWoodM, 0, 1.95, 1.6, shop); const doorGlass = add(RB(1.2, 1.0, 0.3, 0.2), glassM, 0, 2.9, 1.78, shop, false); windows.push(doorGlass);
+add(new THREE.SphereGeometry(0.13, 12, 10), M(0xf4c548, 0.25, {metalness:0.6}), 0.7, 1.8, 1.9, shop);
+// 日よけ（ふくらんだしま模様と、ふちの丸い飾り）
+for (let i = 0; i < 10; i++) { const s = add(RB(1.02, 0.25, 2.0, 0.12), M(i % 2 ? 0xfff8ee : 0xf0645a, 0.45), -4.6 + i * 1.02, 5.4, 2.45, shop); s.rotation.x = 0.42; }
+for (let i = 0; i < 10; i++) { const e = add(new THREE.CapsuleGeometry(0.2, 0.62, 6, 12), M(i % 2 ? 0xfff8ee : 0xf0645a, 0.45), -4.6 + i * 1.02, 4.98, 3.32, shop); e.rotation.z = Math.PI / 2; }
+// 看板（パン）
+add(RB(4.2, 1.3, 0.4, 0.3), woodM, 0, 6.5, 1.8, shop);
+const breadM = M(0xe9a95a, 0.45); const b1 = add(new THREE.CapsuleGeometry(0.38, 1.3, 8, 16), breadM, 0, 6.55, 2.1, shop); b1.rotation.z = Math.PI / 2;
+for (const dx of [-0.45, 0, 0.45]) { const c = add(new THREE.CapsuleGeometry(0.06, 0.4, 4, 8), M(0xf7d9a0, 0.5), dx, 6.85, 2.2, shop); c.rotation.z = 0.4; }
+// 植木と木
+const pot = (x, z, col) => { add(new THREE.CylinderGeometry(0.55, 0.42, 0.8, 20), M(0xc9774f, 0.6), x, 0.4, z); add(new THREE.SphereGeometry(0.75, 20, 14), M(col, 0.7), x, 1.25, z); };
+pot(-5.8, 2.4, 0x6fbf5a); pot(5.8, 2.4, 0x78c463);
+const tree = (x, z, s = 1) => { add(new THREE.CylinderGeometry(0.28 * s, 0.38 * s, 2.2 * s, 12), M(0x9b6a43, 0.7), x, 1.1 * s, z); for (const [dx, dy, dz, r] of [[0, 2.9, 0, 1.5], [0.8, 2.5, 0.4, 1.1], [-0.8, 2.6, -0.3, 1.15], [0.1, 3.7, 0.1, 1.05]]) add(new THREE.SphereGeometry(r * s, 24, 16), M([0x5fae4e, 0x6fbf5a, 0x58a548][Math.floor(Math.random() * 3)], 0.75), x + dx * s, dy * s, z + dz * s); };
+tree(-9, -4, 1.1); tree(9.5, -3, 1); tree(-11, 8, 0.85);
+for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = 12 + Math.random() * 12; add(new THREE.SphereGeometry(0.16, 10, 8), M([0xff8fa8, 0xffd166, 0xffffff, 0xc49bff][i % 4], 0.5), Math.cos(a) * r, 0.18, Math.sin(a) * r, scene, false); }
+// 街灯
+const lampPost = (x, z) => { add(new THREE.CylinderGeometry(0.12, 0.16, 4, 12), M(0x4d4a55, 0.4, {metalness:0.5}), x, 2, z); const bulb = add(new THREE.SphereGeometry(0.42, 20, 14), M(0xfff4d6, 0.2, {emissive:0xffc070, emissiveIntensity:0.2}), x, 4.25, z, scene, false); add(new THREE.ConeGeometry(0.6, 0.45, 16), M(0x4d4a55, 0.4), x, 4.75, z); return bulb; };
+const bulbs = [lampPost(-7.5, 5), lampPost(7.5, 5)];
+const nightLights = [[-7.5, 4.2, 5], [7.5, 4.2, 5], [0, 3.2, 3.5]].map(p => { const l = new THREE.PointLight(0xffb86a, 0, 14, 1.8); l.position.set(...p); scene.add(l); return l; });
+
+// ===== お客（まるっこい女の子） =====
+const skin = M(0xf5bf98, 0.6), hairM = M(0x8a5230, 0.5), topM = M(0xfff2d8, 0.6), skirtM = M(0x7fb069, 0.55), shoeM = M(0x8a5a3a, 0.45), eyeM = M(0x2e2230, 0.25);
+const girl = new THREE.Group(); scene.add(girl);
+const pivot = (x, y, z, parent = girl) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const legL = pivot(-0.28, 1.0, 0), legR = pivot(0.28, 1.0, 0);
+for (const L of [legL, legR]) { add(new THREE.CapsuleGeometry(0.17, 0.55, 6, 12), skin, 0, -0.42, 0, L); add(new THREE.CylinderGeometry(0.19, 0.19, 0.22, 14), M(0xffffff, 0.6), 0, -0.72, 0, L); add(RB(0.42, 0.24, 0.6, 0.11), shoeM, 0, -0.92, 0.07, L); }
+const body = pivot(0, 1.0, 0);
+add(new THREE.CylinderGeometry(0.5, 0.82, 0.75, 28), skirtM, 0, 0.3, 0, body);
+add(new THREE.CapsuleGeometry(0.45, 0.45, 8, 20), topM, 0, 0.95, 0, body);
+add(new THREE.SphereGeometry(0.12, 12, 10), M(0xf0645a, 0.4), 0, 1.25, 0.43, body);
+const armL = pivot(-0.55, 2.1, 0), armR = pivot(0.55, 2.1, 0);
+for (const [A, s] of [[armL, -1], [armR, 1]]) { const u = add(new THREE.CapsuleGeometry(0.14, 0.5, 6, 12), topM, s * 0.06, -0.3, 0, A); add(new THREE.SphereGeometry(0.15, 14, 10), skin, s * 0.08, -0.72, 0, A); }
+const head = pivot(0, 2.35, 0);
+const face = add(new THREE.SphereGeometry(1.0, 40, 32), skin, 0, 0.85, 0, head); face.scale.set(1.05, 0.95, 0.95);
+const cap = add(new THREE.SphereGeometry(1.08, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 0.95, -0.08, head); cap.rotation.x = -0.42;
+for (const [x, r] of [[-0.55, 0.42], [0, 0.46], [0.55, 0.42]]) { const b = add(new THREE.SphereGeometry(r, 20, 14), hairM, x, 1.55, 0.62, head); b.scale.set(1, 0.55, 0.6); }
+for (const s of [-1, 1]) { const sideHair = add(new THREE.CapsuleGeometry(0.22, 0.6, 6, 12), hairM, s * 0.95, 0.75, 0.1, head); sideHair.rotation.z = s * 0.12; }
+const tail = add(new THREE.CapsuleGeometry(0.3, 0.8, 8, 14), M(0x7a4628, 0.5), 0, 1.0, -1.15, head); tail.rotation.x = 0.5;
+for (const s of [-1, 1]) { const rb = add(new THREE.SphereGeometry(0.22, 14, 10), M(0xf0645a, 0.35), s * 0.24, 1.55, -1.05, head); rb.scale.set(1.2, 0.8, 0.6); }
+const eyes = []; for (const s of [-1, 1]) { const e = add(new THREE.SphereGeometry(0.15, 20, 14), eyeM, s * 0.36, 0.85, 0.9, head, false); e.scale.set(0.85, 1.25, 0.45); eyes.push(e); add(new THREE.SphereGeometry(0.05, 10, 8), M(0xffffff, 0.2, {emissive:0xffffff, emissiveIntensity:0.4}), s * 0.36 + 0.04, 0.95, 0.97, head, false); }
+for (const s of [-1, 1]) { const ck = add(new THREE.CircleGeometry(0.16, 20), new THREE.MeshBasicMaterial({color:0xff9aa8, transparent:true, opacity:0.6}), s * 0.62, 0.6, 0.86, head, false); ck.rotation.y = s * 0.5; }
+const mouth = add(new THREE.TorusGeometry(0.12, 0.035, 8, 16, Math.PI), M(0xb4505a, 0.4), 0, 0.55, 0.95, head, false); mouth.rotation.z = Math.PI;
+const mouthO = add(new THREE.SphereGeometry(0.12, 14, 10), M(0xa8323a, 0.4), 0, 0.52, 0.93, head, false); mouthO.scale.set(1, 0.8, 0.4);
+const bread = add(new THREE.CapsuleGeometry(0.16, 0.35, 6, 12), breadM, 0, -0.75, 0.25, armR); bread.rotation.z = Math.PI / 2;
+const stool = new THREE.Group(); scene.add(stool); add(new THREE.CylinderGeometry(0.7, 0.7, 0.25, 24), woodM, 0, 0.95, 0, stool); for (const [x, z] of [[0.4, 0.4], [-0.4, 0.4], [0.4, -0.4], [-0.4, -0.4]]) add(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8), woodM, x, 0.45, z, stool);
+girl.scale.setScalar(0.95);
+
+let mode = 'walk', night = false, closed = false;
+window.setMode = m => mode = m;
+window.closeUp = () => { closed = !closed; };
+window.toggleNight = () => {
+  night = !night; const sky = night ? 0x1d2350 : 0xbfe6f6; scene.background.set(sky); scene.fog.color.set(sky);
+  hemi.intensity = night ? 0.25 : 1.1; hemi.color.set(night ? 0x6070b0 : 0xdff2ff); sun.intensity = night ? 0.35 : 2.4; sun.color.set(night ? 0x9fb0ff : 0xfff0d8);
+  glassM.emissiveIntensity = night ? 2.6 : 0.35; bulbs.forEach(b => b.material.emissiveIntensity = night ? 3 : 0.2); nightLights.forEach(l => l.intensity = night ? 30 : 0);
+  bloom.strength = night ? 0.8 : 0.18; scene.environment = night ? null : envTex; R.toneMappingExposure = night ? 1.25 : 1.1;
+};
+const comp = new EffectComposer(R); comp.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.7, 0.85); comp.addPass(bloom); comp.addPass(new OutputPass());
+function resize() { R.setSize(innerWidth, innerHeight, false); comp.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = innerWidth < innerHeight ? 40 : 28; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const t0 = performance.now(), tgt = new THREE.Vector3();
+function loop(now) {
+  const t = (now - t0) / 1000;
+  let sw = 0, bob = 0, armUp = 0, x = 2.5, z = 6.2, ry = 0, open = false;
+  const sit = mode === 'sit';
+  if (mode === 'walk') { sw = Math.sin(t * 7) * 0.65; bob = Math.abs(Math.sin(t * 7)) * 0.12; x = ((t * 1.6) % 22) - 11; ry = Math.PI / 2; }
+  if (mode === 'joy') { const j = Math.max(0, Math.sin(t * 6)); bob = j * 0.9; armUp = 2.7 + Math.sin(t * 14) * 0.2; open = true; }
+  legL.rotation.x = sit ? -1.4 : sw; legR.rotation.x = sit ? -1.4 : -sw;
+  armL.rotation.x = armUp ? -armUp : (sit ? -0.4 : -sw * 0.8); armR.rotation.x = armUp ? -armUp : (sit ? -1.9 + Math.sin(t * 5) * 0.35 : sw * 0.8);
+  armL.rotation.z = armUp ? -0.5 : -0.12; armR.rotation.z = armUp ? 0.5 : 0.12;
+  head.rotation.z = mode === 'walk' ? Math.sin(t * 7) * 0.05 : (sit ? Math.sin(t * 2) * 0.06 : 0);
+  head.rotation.x = sit ? 0.12 : 0;
+  const blink = (t % 3.2) < 0.12; eyes.forEach(e => e.scale.y = blink ? 0.15 : 1.25);
+  const chew = sit && Math.sin(t * 9) > 0; mouthO.visible = open || chew; mouth.visible = !mouthO.visible;
+  bread.visible = sit;
+  girl.position.set(x, bob + (sit ? 0.55 : 0), z); girl.rotation.y = ry;
+  stool.visible = sit; stool.position.set(x, 0, z - 0.1);
+  tgt.set(closed ? x : 0, closed ? 2.2 : 2.2, closed ? z : 0); ctl.target.lerp(tgt, 0.06);
+  if (closed) { const want = new THREE.Vector3(x + 5, 5.5, z + 8); cam.position.lerp(want, 0.04); }
+  ctl.update(); comp.render(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>商店街ラッシュ 3D見本</title>
+<style>
+html,body{margin:0;height:100%;background:#151726;color:#f3ead8;font-family:"Hiragino Maru Gothic ProN",sans-serif;overflow:hidden}
+#c{display:block;width:100vw;height:100vh;touch-action:none}
+.ui{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(10,10,20,.65))}
+.ui button{background:#f0a33c;border:0;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:bold;color:#2b1d0e;font-size:14px}
+.ui button.sub{background:#f3ead8}
+.ttl{position:fixed;top:10px;left:12px;font-size:13px;opacity:.85;text-shadow:0 1px 3px #000}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c"></canvas>
+<div class="ttl">3D見本：指でまわす・2本指で拡大</div>
+<div class="ui">
+  <button onclick="setMode('walk')">歩く</button><button onclick="setMode('joy')">喜ぶ</button><button onclick="setMode('sit')">座って食べる</button>
+  <button class="sub" onclick="toggleNight()">昼／夜</button><button class="sub" onclick="closeUp()">キャラに寄る／全体</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const cv = document.getElementById('c');
+const R = new THREE.WebGLRenderer({canvas:cv, antialias:true});
+R.setPixelRatio(Math.min(2, devicePixelRatio)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// 斜め上からのカメラ（ゲームと同じ見下ろし）
+let cam, ctl; const VIEW = 30;
+function makeCam() {
+  const a = innerWidth / innerHeight;
+  cam = new THREE.OrthographicCamera(-VIEW * a / 2, VIEW * a / 2, VIEW / 2, -VIEW / 2, -200, 400);
+  cam.position.set(40, 34, 40); cam.zoom = 1;
+  ctl = new OrbitControls(cam, cv); ctl.target.set(10, 5, 10); ctl.enableDamping = true; ctl.minZoom = 0.6; ctl.maxZoom = 5; ctl.maxPolarAngle = 1.35; ctl.update();
+}
+makeCam();
+
+// 光：空の光・太陽（やわらかい影）
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.3); sun.position.set(-18, 40, 26); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:120}); sun.shadow.radius = 4; sun.shadow.bias = -0.0005; sun.target.position.set(10, 0, 10);
+scene.add(sun, sun.target);
+const lamps = []; for (const p of [[5, 6, 16.5], [16, 6, 16.5], [22.5, 6, 7]]) { const l = new THREE.PointLight(0xffb35c, 0, 18, 1.6); l.position.set(...p); scene.add(l); lamps.push(l); }
+
+// ===== ブロック（角を丸めた立体）をまとめて置く =====
+const GEO = new RoundedBoxGeometry(1, 1, 1, 3, 0.16);
+const MAT = new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.42, metalness:0.0, envMapIntensity:0.75});
+const MAT_EMI = new THREE.MeshStandardMaterial({color:0xfff0c8, emissive:0xffb050, emissiveIntensity:0.6, roughness:0.2});
+function voxGroup(list, cast = true) {
+  const g = new THREE.Group(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  for (const [arr, mat] of [[list.filter(v => !v.e), MAT], [list.filter(v => v.e), MAT_EMI]]) {
+    if (!arr.length) continue;
+    const im = new THREE.InstancedMesh(GEO, mat, arr.length);
+    arr.forEach((v, i) => { m4.makeTranslation(v.x, v.y, v.z); im.setMatrixAt(i, m4); col.set(v.c).multiplyScalar(v.n || 1); im.setColorAt(i, col); });
+    im.castShadow = cast; im.receiveShadow = true; g.add(im);
+  }
+  return g;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function box(out, x0, x1, y0, y1, z0, z1, c, ex) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) out.push(Object.assign({x, y, z, c, n:rnd(0.93, 1.05)}, ex || {})); return out; }
+const shell = arr => { const s = new Set(arr.map(v => v.x + ',' + v.y + ',' + v.z)), h = (x, y, z) => s.has(x + ',' + y + ',' + z); return arr.filter(v => !(h(v.x + 1, v.y, v.z) && h(v.x - 1, v.y, v.z) && h(v.x, v.y + 1, v.z) && h(v.x, v.y - 1, v.z) && h(v.x, v.y, v.z + 1) && h(v.x, v.y, v.z - 1))); };
+
+// ===== 地面と、パン屋 =====
+function buildShop() {
+  const V = [];
+  for (let x = -6; x <= 27; x++) for (let z = -5; z <= 26; z++) V.push({x, y:-1 + rnd(-0.06, 0.03), z, c:(x + z) % 2 ? '#bcb09b' : '#ab9f8b', n:rnd(0.88, 1.06)});
+  const set = (x, y, z, c, ex) => { const i = V.findIndex(v => v.x === x && v.y === y && v.z === z); if (i >= 0) V.splice(i, 1); V.push(Object.assign({x, y, z, c, n:1}, ex || {})); };
+  for (let x = 0; x <= 21; x++) for (let y = 0; y <= 16; y++) for (let z = 0; z <= 14; z++) { if (!(x === 0 || x === 21 || z === 0 || z === 14)) continue; V.push({x, y, z, c:y <= 2 ? ((x + y + z) % 3 ? '#b5553c' : '#9e4630') : '#f1e2c4', n:rnd(0.94, 1.04)}); }
+  for (let x = 1; x <= 8; x++) for (let y = 3; y <= 9; y++) set(x, y, 14, (x === 1 || x === 8 || y === 3 || y === 9 || x === 4) ? '#7a4a24' : '#ffd27a', (x === 1 || x === 8 || y === 3 || y === 9 || x === 4) ? null : {e:1});
+  for (let x = 13; x <= 20; x++) for (let y = 3; y <= 9; y++) set(x, y, 14, (x === 13 || x === 20 || y === 3 || y === 9 || x === 17) ? '#7a4a24' : '#ffd27a', (x === 13 || x === 20 || y === 3 || y === 9 || x === 17) ? null : {e:1});
+  for (let x = 9; x <= 12; x++) for (let y = 0; y <= 8; y++) set(x, y, 14, (y >= 5 && y <= 7 && x >= 10 && x <= 11) ? '#ffe6a8' : '#5a3519', (y >= 5 && y <= 7 && x >= 10 && x <= 11) ? {e:1} : null);
+  for (let z = 3; z <= 11; z++) for (let y = 4; y <= 9; y++) set(21, y, z, (z === 3 || z === 11 || y === 4 || y === 9 || z === 7) ? '#7a4a24' : '#ffd27a', (z === 3 || z === 11 || y === 4 || y === 9 || z === 7) ? null : {e:1});
+  for (const [x, c] of [[3, '#d9902f'], [6, '#c97a24'], [15, '#e0a84a'], [19, '#d9902f']]) V.push({x, y:4, z:15, c, n:1});
+  for (let x = -1; x <= 22; x++) { const c = Math.floor((x + 1) / 2) % 2 ? '#f4efe6' : '#d9453a'; V.push({x, y:11, z:15, c, n:1}, {x, y:10.5, z:16, c, n:0.97}, {x, y:10, z:17, c, n:0.94}); }
+  box(V, 5, 16, 12, 15, 15, 15, '#8a5a2b'); for (let x = 5; x <= 16; x++) V.push({x, y:16, z:15, c:'#f4c548', n:1});
+  for (const [x, y] of [[8, 13], [9, 13], [9, 14], [10, 14], [11, 14], [12, 14], [12, 13], [13, 13]]) V.push({x, y, z:16, c:'#e8b060', n:1});
+  box(V, -1, 22, 17, 17, -1, 15, '#6a4b3a'); box(V, 0, 21, 18, 18, 0, 14, '#5b3f31'); box(V, 1, 20, 19, 19, 1, 13, '#4e3529'); box(V, 16, 18, 19, 23, 3, 5, '#9a4b38');
+  box(V, -3, -2, 0, 1, 15, 16, '#8a5a2b'); box(V, -3, -2, 2, 4, 15, 16, '#4d9a4a'); box(V, 23, 24, 0, 1, 15, 16, '#8a5a2b'); box(V, 23, 24, 2, 4, 15, 16, '#5aa856');
+  return shell(V);
+}
+scene.add(voxGroup(buildShop()));
+
+// ===== お客（ポニーテールの女の子・体のパーツごとに動く） =====
+const SKIN = '#f6d2b0', HAIR = '#8a5230', HAIR2 = '#6e3f24', TOP = '#f3e6c8', SKIRT = '#6b8f4e', SHOE = '#7a4a24';
+const part = (...a) => box([], ...a);
+function makePart(list, pivot) { const g = new THREE.Group(); const inner = voxGroup(list.map(v => ({...v, x:v.x - pivot[0], y:v.y - pivot[1], z:v.z - pivot[2]}))); g.add(inner); g.position.set(...pivot); return g; }
+const head = part(-1, 7, 13, 21, -3, 5, SKIN);
+for (const v of head) {
+  if (v.y >= 20 || v.z <= -1 || ((v.x === -1 || v.x === 7) && v.y >= 15 && v.z <= 3) || (v.y >= 19 && v.z <= 4) || (v.z === 5 && v.y >= 19) || (v.z === 5 && v.y === 18 && (v.x <= 0 || v.x >= 6))) v.c = HAIR;
+  if (v.z === 5) { if ((v.x === 0 || v.x === 1 || v.x === 5 || v.x === 6) && v.y >= 15 && v.y <= 17) v.c = '#3a2a2e'; if ((v.x === 1 || v.x === 6) && v.y === 17) v.c = '#ffffff'; if ((v.x === -1 || v.x === 7) && v.y === 14) v.c = '#f4a0a0'; }
+}
+const tail = part(2, 4, 18, 22, -5, -4, HAIR2).concat(part(2, 4, 14, 17, -6, -5, HAIR), part(2, 4, 21, 22, -4, -4, '#e05a4f'));
+const P = {
+  legL:makePart(part(1, 2, 0, 4, 0, 2, SKIN).concat(part(1, 2, 0, 1, 0, 2, '#ffffff'), part(1, 2, -0.2, -0.2, 0, 3, SHOE)), [1.5, 4.5, 1]),
+  legR:makePart(part(4, 5, 0, 4, 0, 2, SKIN).concat(part(4, 5, 0, 1, 0, 2, '#ffffff'), part(4, 5, -0.2, -0.2, 0, 3, SHOE)), [4.5, 4.5, 1]),
+  body:makePart(part(0, 6, 9, 12, 0, 2, TOP).concat(part(-1, 7, 5, 8, -1, 3, SKIRT).map(v => v.y === 5 ? {...v, c:'#57753d'} : v)), [3, 5, 1]),
+  armL:makePart(part(-2, -1, 8, 12, 0, 2, TOP).concat(part(-2, -1, 7, 7, 0, 2, SKIN)), [-1.5, 12, 1]),
+  armR:makePart(part(7, 8, 8, 12, 0, 2, TOP).concat(part(7, 8, 7, 7, 0, 2, SKIN)), [7.5, 12, 1]),
+  head:makePart(shell(head).concat(tail), [3, 13, 1]),
+};
+const mouthOpen = makePart([{x:2, y:13.7, z:5.15, c:'#a8323a'}, {x:3, y:13.7, z:5.15, c:'#a8323a'}, {x:4, y:13.7, z:5.15, c:'#a8323a'}], [3, 13, 1]);
+const mouthSmile = makePart([{x:3, y:13.9, z:5.1, c:'#b4505a'}], [3, 13, 1]);
+const girl = new THREE.Group(); Object.values(P).forEach(p => girl.add(p)); girl.add(mouthOpen, mouthSmile); girl.scale.setScalar(0.5);
+const stool = voxGroup(box([], -1, 3, 0, 1, -1, 3, '#8a5a2b').concat(box([], 0, 1, 2, 2, 0, 1, '#e8b060')));
+scene.add(girl, stool); stool.visible = false;
+
+let mode = 'walk', night = false, t0 = performance.now(), closed = false;
+window.setMode = m => mode = m;
+window.toggleNight = () => {
+  night = !night;
+  scene.background = new THREE.Color(night ? 0x161a3a : 0xa9d8f3);
+  hemi.intensity = night ? 0.18 : 0.9; hemi.color.set(night ? 0x5a6aa8 : 0xcfe8ff);
+  sun.intensity = night ? 0.25 : 2.3; sun.color.set(night ? 0x8fa4ff : 0xfff1dc);
+  MAT_EMI.emissiveIntensity = night ? 3.2 : 0.6; lamps.forEach(l => l.intensity = night ? 40 : 0);
+  bloom.strength = night ? 0.9 : 0.25; scene.environment = night ? null : envTex;
+};
+window.closeUp = () => { closed = !closed; };
+const envTex = scene.environment;
+scene.background = new THREE.Color(0xa9d8f3);
+
+const comp = new EffectComposer(R); comp.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 0.85); comp.addPass(bloom); comp.addPass(new OutputPass());
+function resize() { R.setSize(innerWidth, innerHeight, false); comp.setSize(innerWidth, innerHeight); const a = innerWidth / innerHeight; cam.left = -VIEW * a / 2; cam.right = VIEW * a / 2; cam.top = VIEW / 2; cam.bottom = -VIEW / 2; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+function loop(now) {
+  const t = (now - t0) / 1000;
+  let sw = 0, bob = 0, armUp = 0, open = false, x = 8, z = 19.5, ry = 0;
+  if (mode === 'walk') { sw = Math.sin(t * 7) * 0.6; bob = Math.abs(Math.sin(t * 7)) * 0.25; x = ((t * 2.2) % 30) - 5; ry = Math.PI / 2; }
+  if (mode === 'joy') { const j = Math.max(0, Math.sin(t * 6)); bob = j * 2; armUp = 2.6 + Math.sin(t * 14) * 0.25; open = true; }
+  const sit = mode === 'sit';
+  P.legL.rotation.x = sit ? -1.45 : sw; P.legR.rotation.x = sit ? -1.45 : -sw;
+  P.armL.rotation.x = armUp ? -armUp : (sit ? -1.0 + Math.sin(t * 5) * 0.35 : -sw * 0.9);
+  P.armR.rotation.x = armUp ? -armUp : (sit ? -0.5 : sw * 0.9);
+  P.armL.rotation.z = armUp ? -0.35 : 0; P.armR.rotation.z = armUp ? 0.35 : 0;
+  P.head.rotation.z = mode === 'walk' ? Math.sin(t * 7) * 0.04 : (sit ? Math.sin(t * 2) * 0.05 : 0);
+  mouthOpen.visible = open || (sit && Math.sin(t * 5) > 0.2); mouthSmile.visible = !mouthOpen.visible;
+  girl.position.set(x, bob + (sit ? 0.9 : 0) - 0.5, z); girl.rotation.y = ry;
+  stool.visible = sit; stool.position.set(x - 0.5, -0.5, z - 0.8); stool.scale.setScalar(0.5);
+  const want = closed ? new THREE.Vector3(x + 1.5, 4.5, z + 0.5) : new THREE.Vector3(10, 5, 10);
+  ctl.target.lerp(want, 0.08); cam.zoom += ((closed ? 3.2 : 1) - cam.zoom) * 0.08; cam.updateProjectionMatrix();
+  ctl.update(); comp.render(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>
