@@ -231,7 +231,7 @@ class Host {
     const mi = menu(k);
     if (!this.zukan.has(k)) {
       this.zukan.add(k); s.rep = clamp(s.rep + 0.05, 0, 1);
-      this.say(`✨ ${s.shop} が新メニュー「${mi.emoji}${mi.name}」を初発見！（図鑑 ${this.zukan.size}/${ZUKAN_TOTAL}）`);
+      this.say(`✨ ${s.shop} が新メニュー「${mi.emoji}${mi.name}」を初発見！図鑑${this.zukan.size}/${ZUKAN_TOTAL}`);
     } else this.say(`🧪 ${s.shop} が「${mi.emoji}${mi.name}」を開発した`);
     this.toast(s, `🎉 新メニュー「${mi.emoji}${mi.name}」 魅力${mi.appeal}・原価${yen(mi.cost)}。「看板メニュー」から切り替えられる`);
   }
@@ -522,8 +522,31 @@ function onMsg(m) {
   }
 }
 let lastPh = null, lastDay = -1, sheetSeen = '';
+const pixCache = {};
+function pixEmoji(e, src = 14) {
+  const k = e + src; if (pixCache[k]) return pixCache[k];
+  const c = document.createElement('canvas'); c.width = c.height = src;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${src - 2}px sans-serif`; g.fillText(e, src / 2, src / 2 + 1);
+  const d = g.getImageData(0, 0, src, src); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0; g.putImageData(d, 0, 0);
+  return pixCache[k] = c.toDataURL();
+}
+const COOK = [['🍋', '材料'], ['🥣', '生地'], ['🔥', '焼く'], ['✨', '仕上げ'], ['🍰', '完成']];
+let cookT = null;
+function showCook(n) {
+  const el = $('#cook'); el.classList.add('on');
+  $('#cook .ttl').textContent = `🧁 ${n}個 仕込み中…`;
+  let i = 0; clearInterval(cookT);
+  const tick = () => {
+    $('#cookBig').innerHTML = `<img src="${pixEmoji(COOK[Math.min(i, COOK.length - 1)][0], 18)}">`;
+    $('#cookSteps').innerHTML = COOK.map((c, k) => `<span class="${k <= i ? 'on' : ''}"><b><img src="${pixEmoji(c[0], 12)}"></b>${c[1]}</span>`).join('');
+    $('#cookBar').style.width = ((i + 1) / COOK.length * 100) + '%';
+    if (++i > COOK.length) { clearInterval(cookT); setTimeout(() => el.classList.remove('on'), 400); }
+  };
+  tick(); cookT = setInterval(tick, 340);
+}
 function onState(st) {
   const prev = G.st; G.st = st;
+  if (prev && G.started) { const a = prev.shops.find(x => x.id === G.myShop), b = st.shops.find(x => x.id === G.myShop); if (a && b && b.stock > a.stock) { showCook(b.stock - a.stock); bakeT = 2.2; } }
   if (!G.started) return;
   if (st.ph === 'lobby') { show('sWait'); renderWait(); closeSheet(); }
   else {
@@ -535,6 +558,10 @@ function onState(st) {
     if (st.ph === 'day' && $('#sheet').classList.contains('on') && sheetMode === 'report') closeSheet();
     if (sheetMode === 'report' || sheetMode === 'end') renderSheet();
     else if (sheetMode) renderSheet();
+  }
+  if (G.started && st.ph !== lastPh && st.ph !== 'lobby') {
+    const m = st.ph === 'day' ? `☀️ ${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? '🎊 8日間おつかれさま！' : st.day === 0 ? '🏪 開店準備！ まず仕込みを買って、値段を決めよう' : `🌙 ${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
+    $('#msgbar').textContent = m;
   }
   lastPh = st.ph; lastDay = st.day;
 }
@@ -607,7 +634,7 @@ function panelHTML(tab, s, st) {
       <div class="grid2" style="margin-top:10px">
         <button class="pbtn" data-a="buy10">📦 10個しこむ<small>${yen(unit * 10)}</small></button>
         <button class="pbtn" data-a="buy30">📦 30個しこむ<small>${yen(Math.round(unit * 27))}（1割引）</small></button></div>
-      <div class="note" style="margin-top:8px">売れ残りは閉店後に半分すてる。原価${yen(unit)}／個</div>`;
+`;
     case 'menu': return (s.dev
         ? `<div class="mcard on"><div class="e bowl" style="font-size:28px">🥣</div><div class="r"><b>開発中…</b><div class="prog"><i style="width:${Math.round((1 - s.dev.t / DEV_SEC) * 100)}%"></i></div></div></div>`
         : `<button class="pbtn go" data-a="dev" style="margin-top:0">🧪 新メニューを開発<small>材料を2つえらぶ・${yen(DEV_COST)}</small></button>`) +
@@ -735,17 +762,18 @@ function devGo() { if (devPick.length === 2) { toHost({t:'act', a:'dev', x:devPi
 const cv = $('#room'), ctx = cv.getContext('2d');
 const buf = document.createElement('canvas'), bx = buf.getContext('2d');
 let CW = 360, SC = 2, LW = 180, DPR = 1;
-const LH = 158, TW = 26, TH = 13, N = 7, WH = 52;
-let OX = 94, OY = 62;
+const LH = 160, N = 7, WH = 52;
+let TW = 22, TH = 11, OX = 94, OY = 66;
 function resize() {
   DPR = Math.min(2, devicePixelRatio || 1);
   CW = cv.clientWidth || Math.min(innerWidth, 480);
-  SC = CW >= 440 ? 3 : 2;
+  SC = 2;
   LW = Math.ceil(CW / SC);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
   cv.style.height = LH * SC + 'px';
-  OX = Math.round(LW / 2); OY = 62;
+  TW = Math.max(18, Math.floor(LW * 0.84 / N / 2) * 2); TH = TW / 2;
+  OX = Math.round(LW / 2); OY = 66;
 }
 addEventListener('resize', resize);
 const iso = (gx, gy) => [OX + (gx - gy) * TW / 2, OY + (gx + gy) * TH / 2];
@@ -758,33 +786,63 @@ function box(gx, gy, w, d, h, top, left, right, lift = 0) {
   poly([dn(b), dn(c), up(c), up(b)], right);
   poly([up(a), up(b), up(c), up(e)], top);
 }
-const SKIN = ['#f6d3b3', '#e9b994', '#c98f66'];
-const HAIR = ['#3b2414', '#6b3f1e', '#1f1f1f', '#a8673a', '#d9a441'];
-const CLOTH = ['#5c7cfa', '#ff8787', '#51cf66', '#fcc419', '#cc5de8', '#868e96', '#20c997', '#ff922b'];
+const SKIN = ['#f8d9bd', '#efc19c', '#cf946b'];
+const HAIR = ['#3b2414', '#5a3418', '#222026', '#9a5a2c', '#e0b04a', '#7b4a8a'];
+const CLOTH = ['#6f8fe8', '#f08a8a', '#6cc070', '#f2c14e', '#c58ae0', '#8fa0b0', '#4cc2a8', '#f59f4a'];
+// 10×16のちびキャラ（k=ふち h=髪 s=はだ e=目 b=ほっぺ c=服 a=エプロン l=足 w=くつ）
+const BODY = [
+  '..kkkkkk..',
+  '.khhhhhhk.',
+  'khhhhhhhhk',
+  'khhssssshk',
+  'kssessessk',
+  'ksbsssbssk',
+  '.kssssssk.',
+  '..kkcckk..',
+  '.kccaacck.',
+  'kscaaaacsk',
+  '.kccaacck.',
+  '..kcccck..',
+];
+const LEGS = [['..kl..lk..', '..kl..lk..', '..kw..wk..'], ['..kl.lk...', '..kl.lk...', '..kw.wk...'], ['...kl..lk.', '...kl..lk.', '...kw..wk.']];
+const LONG = {3:[0, 9], 4:[0, 9], 5:[0, 9], 6:[0, 9]};
+function spr(rows, pal, x, y) {
+  for (let j = 0; j < rows.length; j++) {
+    const r = rows[j];
+    for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === '.') continue; bx.fillStyle = pal[c]; bx.fillRect(x + i, y + j, 1, 1); }
+  }
+}
 function person(gx, gy, o) {
-  const [x, y] = iso(gx, gy); const bob = o.walk ? (Math.floor(animTime * 8 + o.seed) % 2) : 0;
-  R(x - 3, y - 1, 6, 2, 'rgba(0,0,0,.22)');
-  if (o.sit) { R(x - 3, y - 7, 6, 4, o.cloth); }
-  else { R(x - 2, y - 3, 1.5, 3 - bob, '#3a3a4a'); R(x + 0.5, y - 3, 1.5, 2 + bob, '#3a3a4a'); R(x - 3, y - 9, 6, 6, o.cloth); }
-  const hy = o.sit ? y - 12 : y - 14 + (o.walk ? bob * 0.5 : 0);
-  if (o.apron) R(x - 2, (o.sit ? y - 7 : y - 8), 4, 5, '#fff');
-  R(x - 3, hy, 6, 5, o.skin);
-  R(x - 3, hy - 1, 6, 2, o.hair);
-  if (o.cap) R(x - 3, hy - 2, 6, 2, o.cap);
-  R(x - 2, hy + 2, 1, 1, '#2a1a10'); R(x + 1, hy + 2, 1, 1, '#2a1a10');
+  const [fx, fy] = iso(gx, gy);
+  const x = Math.round(fx) - 5;
+  const step = o.walk ? Math.floor(animTime * 8 + o.seed) % 4 : 0;
+  const bob = o.walk && (step % 2) ? 1 : 0;
+  const pal = {k:'#3a2516', h:o.hair, s:o.skin, e:'#2a1a10', b:'#f5a3a3', c:o.cloth, a:o.apron ? '#ffffff' : o.cloth, l:'#4a4a5e', w:'#3a2516'};
+  bx.fillStyle = 'rgba(60,30,10,.25)'; bx.fillRect(x + 1, Math.round(fy) - 1, 8, 2);
+  if (o.sit) {
+    const y = Math.round(fy) - 14;
+    spr(BODY, pal, x, y);
+  } else {
+    const y = Math.round(fy) - 16 - bob;
+    spr(BODY, pal, x, y);
+    spr(LEGS[o.walk ? (step % 2 ? 1 : 2) : 0], pal, x, y + 12);
+    if (o.long) for (const j in LONG) for (const i of LONG[j]) { bx.fillStyle = o.hair; bx.fillRect(x + i, y + +j, 1, 1); }
+    if (o.cap) { bx.fillStyle = o.cap; bx.fillRect(x + 1, y, 8, 2); bx.fillStyle = '#fff'; bx.fillRect(x + 3, y, 4, 1); }
+  }
 }
 // お店の中の決まった場所
 const DOOR_OUT = [-1.2, 5.3], DOOR_IN = [0.4, 5.3];
-const QSPOT = i => i < 5 ? [3.4 - i * 0.62, 3.45] : [3.4 - (i - 5) * 0.62, 4.15];
-const TABLES = [[4.7, 4.4], [2.0, 5.2], [4.9, 6.0], [2.3, 6.4], [5.9, 3.4]];
-function seatsFor(reno) { const out = []; TABLES.slice(0, Math.min(5, reno)).forEach(([tx, ty]) => { out.push([tx + 0.25, ty + 1.2], [tx + 1.2, ty + 0.25]); }); return out; }
-const STAFF_SPOT = [[2.6, 1.55], [3.6, 1.55], [4.5, 1.4], [1.3, 1.2]];
+const QSPOT = i => i < 4 ? [3.6 - i * 0.8, 3.5] : [0.9 + ((i - 4) % 3) * 0.55, 3.9 + Math.floor((i - 4) / 3) * 0.55];
+const TABLES = [[4.6, 4.6], [2.2, 5.3], [5.2, 2.9]];
+function nTables(reno) { return Math.min(3, 1 + Math.floor(reno / 2)); }
+function seatsFor(reno) { const out = []; TABLES.slice(0, nTables(reno)).forEach(([tx, ty]) => { out.push([tx + 0.25, ty + 1.2], [tx + 1.2, ty + 0.25]); }); return out; }
+const STAFF_SPOT = [[2.7, 1.6], [3.7, 1.6], [1.9, 1.5], [4.6, 1.5]];
 let agents = [], pops = [], bubbles = [], animTime = 0, seatTaken = new Set();
 const SAY_OK = ['おいしい！', 'うまっ', 'また来る♪', 'しあわせ〜', '最高！'];
 const SAY_PRICEY = ['ちょっと高い…', 'お財布が…'];
 function newAgent() {
   return {x:DOOR_OUT[0], y:DOOR_OUT[1] + (Math.random() - 0.5) * 0.4, st:'enter', path:[DOOR_IN], seed:Math.random() * 10,
-    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), t:0, seat:null};
+    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), long:Math.random() < 0.4, t:0, seat:null};
 }
 function say(a, text, sec = 1.8) { bubbles.push({a, text, t:sec}); }
 function leave(a, text) { if (a.seat) { seatTaken.delete(a.seat.join()); a.seat = null; } a.st = 'leave'; a.path = [DOOR_IN, DOOR_OUT]; if (text) say(a, text, 1.6); }
@@ -794,13 +852,14 @@ function animDiff(prev, st) {
     return;
   }
   const s = st.shops.find(x => x.id === G.myShop), p = prev.shops.find(x => x.id === G.myShop); if (!s || !p) return;
+  if (s.stock > p.stock) bakeT = 2.2;
   const nCust = Math.min(4, s.d.cust - p.d.cust), nSold = s.d.sold - p.d.sold, nStock = s.d.lostStock - p.d.lostStock, nLostQ = s.d.lostQueue - p.d.lostQueue;
   for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < 16) agents.push(newAgent());
   for (let k = 0; k < Math.min(2, nLostQ); k++) { const a = newAgent(); a.st = 'peek'; a.path = [DOOR_IN]; agents.push(a); }
   const queued = () => agents.filter(a => a.st === 'queue' || a.st === 'enter');
   for (let k = 0; k < nSold; k++) {
     const a = queued()[0];
-    pops.push({gx:1.6 + Math.random() * 1.2, gy:2.3, t:-k * 0.25, text:'+' + yen(s.price)});
+    pops.push({gx:2.3, gy:2.3, t:-k * 0.3, text:'+' + yen(s.price)});
     if (!a) continue;
     const seat = seatsFor(s.reno).find(q => !seatTaken.has(q.join()));
     const mi = menu(s.cur);
@@ -837,109 +896,236 @@ function moveAgents(dt) {
   }
   agents = agents.filter(a => !a.gone);
 }
+function hash2(a, b) { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function line(p, q, col) { bx.strokeStyle = col; bx.lineWidth = 1; bx.beginPath(); bx.moveTo(Math.round(p[0]) + .5, Math.round(p[1]) + .5); bx.lineTo(Math.round(q[0]) + .5, Math.round(q[1]) + .5); bx.stroke(); }
+function ell(x, y, rx, ry, col) { bx.fillStyle = col; bx.beginPath(); bx.ellipse(x, y, rx, ry, 0, 0, 7); bx.fill(); }
+const upP = (p, h) => [p[0], p[1] - h];
+let steam = [], bakeT = 0;
+function drawFloor() {
+  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+    for (let k = 0; k < 3; k++) {
+      const v = hash2(gx * 7 + k, gy * 13);
+      const c = v < 0.33 ? '#7c4a2a' : v < 0.66 ? '#875231' : '#704226';
+      poly([iso(gx, gy + k / 3), iso(gx + 1, gy + k / 3), iso(gx + 1, gy + (k + 1) / 3), iso(gx, gy + (k + 1) / 3)], c);
+      line(iso(gx, gy + k / 3), iso(gx + 1, gy + k / 3), 'rgba(70,35,15,.35)');
+    }
+    line(iso(gx + (gy % 2 ? 0.5 : 0), gy), iso(gx + (gy % 2 ? 0.5 : 0), gy + 1), 'rgba(70,35,15,.25)');
+  }
+}
+function drawWalls(s, open) {
+  const L0 = iso(0, 0), L1 = iso(0, N), R1 = iso(N, 0);
+  // 白いタイル
+  poly([L0, L1, upP(L1, WH), upP(L0, WH)], '#f3eee4');
+  poly([L0, R1, upP(R1, WH), upP(L0, WH)], '#fbf7ef');
+  for (let h = 18; h < WH; h += 5) { line(upP(L1, h), upP(L0, h), 'rgba(170,150,120,.28)'); line(upP(L0, h), upP(R1, h), 'rgba(170,150,120,.28)'); }
+  for (let i = 1; i < N * 4; i++) {
+    const a = iso(0, i / 4), b = iso(i / 4, 0);
+    const off = (i % 2) ? 0 : 0;
+    line([a[0], a[1] - 16 - off], [a[0], a[1] - WH], 'rgba(170,150,120,.2)');
+    line([b[0], b[1] - 16 - off], [b[0], b[1] - WH], 'rgba(170,150,120,.2)');
+  }
+  // 腰板（木）
+  poly([L0, L1, upP(L1, 16), upP(L0, 16)], '#8b5531');
+  poly([L0, R1, upP(R1, 16), upP(L0, 16)], '#9b6139');
+  for (let i = 0; i < N * 3; i++) { const a = iso(0, i / 3), b = iso(i / 3, 0); line([a[0], a[1] - 1], [a[0], a[1] - 15], 'rgba(60,30,10,.35)'); line([b[0], b[1] - 1], [b[0], b[1] - 15], 'rgba(60,30,10,.35)'); }
+  poly([upP(L0, 16), upP(L1, 16), upP(L1, 18), upP(L0, 18)], '#6b4226'); poly([upP(L0, 16), upP(R1, 16), upP(R1, 18), upP(L0, 18)], '#7a4b2b');
+  // 天井のふち
+  poly([upP(L0, WH), upP(L1, WH), upP(L1, WH + 5), upP(L0, WH + 5)], '#6b4226'); poly([upP(L0, WH), upP(R1, WH), upP(R1, WH + 5), upP(L0, WH + 5)], '#7a4b2b');
+  // 窓（右の壁）
+  const w0 = iso(4.3, 0), w1 = iso(6.3, 0);
+  poly([upP(w0, 21), upP(w1, 21), upP(w1, 45), upP(w0, 45)], '#7a4b2b');
+  poly([upP(w0, 23), upP(w1, 23), upP(w1, 43), upP(w0, 43)], open ? '#a9dcf2' : '#3b3f6b');
+  if (open) { poly([upP(w0, 30), upP(iso(5, 0), 34), upP(iso(5, 0), 31), upP(w0, 27)], 'rgba(255,255,255,.6)'); }
+  const wm = iso(5.3, 0); line(upP(wm, 23), upP(wm, 43), '#7a4b2b');
+  poly([upP(w0, 41), upP(iso(4.9, 0), 41), upP(iso(4.9, 0), 30), upP(w0, 34)], '#f4c548'); // カーテン
+  poly([upP(iso(5.7, 0), 41), upP(w1, 41), upP(w1, 34), upP(iso(5.7, 0), 30)], '#f4c548');
+  poly([upP(w0, 21), upP(w1, 21), upP(w1, 19), upP(w0, 19)], '#6b4226');
+  // ポスター（右の壁）＝お店のポスターをドット絵で
+  const p0 = iso(2.4, 0), p1 = iso(3.8, 0);
+  poly([upP(p0, 31), upP(p1, 31), upP(p1, 50), upP(p0, 50)], '#6b4226');
+  poly([upP(p0, 32), upP(p1, 32), upP(p1, 49), upP(p0, 49)], '#ffe27a');
+  poly([upP(p0, 45), upP(p1, 45), upP(p1, 49), upP(p0, 49)], s.color);
+  // 時計（左の壁）
+  const ck = iso(0, 3.7); ell(ck[0], ck[1] - 38, 4, 4, '#6b4226'); ell(ck[0], ck[1] - 38, 3, 3, '#fffaf0');
+  bx.fillStyle = '#3a2516'; bx.fillRect(Math.round(ck[0]), Math.round(ck[1] - 40), 1, 2); bx.fillRect(Math.round(ck[0]), Math.round(ck[1] - 38), 2, 1);
+  // 黒板メニュー（左の壁）
+  const m0 = iso(0, 1.4), m1 = iso(0, 3.0);
+  poly([upP(m0, 22), upP(m1, 22), upP(m1, 44), upP(m0, 44)], '#8b5531');
+  poly([upP(m0, 23), upP(m1, 23), upP(m1, 43), upP(m0, 43)], '#2f4a3a');
+  for (let i = 0; i < 4; i++) line(upP(iso(0, 1.6), 39 - i * 4), upP(iso(0, 2.6), 39 - i * 4 + 0), 'rgba(255,255,255,.55)');
+  // ドア（左の壁）
+  const d0 = iso(0, 4.5), d1 = iso(0, 6.0);
+  poly([d0, d1, upP(d1, 36), upP(d0, 36)], '#6b4226');
+  poly([upP(d0, 1), upP(d1, 1), upP(d1, 34), upP(d0, 34)], '#a8703f');
+  poly([upP(iso(0, 4.75), 14), upP(iso(0, 5.75), 14), upP(iso(0, 5.75), 31), upP(iso(0, 4.75), 31)], open ? '#cfeaf2' : '#4a3a5a');
+  const kn = iso(0, 5.8); bx.fillStyle = '#f4c548'; bx.fillRect(Math.round(kn[0]), Math.round(kn[1] - 14), 2, 2);
+  // 入口のしましまマット
+  for (let k = 0; k < 6; k++) poly([iso(0.05, 4.6 + k * 0.23), iso(1.0, 4.6 + k * 0.23), iso(1.0, 4.83 + k * 0.23), iso(0.05, 4.83 + k * 0.23)], k % 2 ? '#fff6d8' : '#f4c548');
+}
+function drawLamp(gx, gy) {
+  const [x, y] = iso(gx, gy);
+  line([x, y - 66], [x, y - 52], '#3a2516');
+  bx.fillStyle = '#f4c548'; bx.beginPath(); bx.moveTo(x - 5, y - 46); bx.lineTo(x + 5, y - 46); bx.lineTo(x + 3, y - 52); bx.lineTo(x - 3, y - 52); bx.closePath(); bx.fill();
+  bx.fillStyle = '#fff6c0'; bx.fillRect(Math.round(x - 2), Math.round(y - 46), 4, 2);
+  bx.fillStyle = 'rgba(255,230,150,.18)'; bx.beginPath(); bx.moveTo(x - 4, y - 45); bx.lineTo(x + 4, y - 45); bx.lineTo(x + 14, y - 20); bx.lineTo(x - 14, y - 20); bx.closePath(); bx.fill();
+}
+function drawOven() {
+  box(0.2, 0.25, 1.35, 1.25, 34, '#c9d0ee', '#7c88c4', '#98a4d8');
+  const f = iso(0.2, 1.5), g = iso(1.55, 1.5);
+  // 扉の窓（焼いてる時は赤く光る）
+  poly([upP(iso(0.4, 1.5), 8), upP(iso(1.35, 1.5), 8), upP(iso(1.35, 1.5), 22), upP(iso(0.4, 1.5), 22)], '#3a3550');
+  poly([upP(iso(0.5, 1.5), 10), upP(iso(1.25, 1.5), 10), upP(iso(1.25, 1.5), 20), upP(iso(0.5, 1.5), 20)], bakeT > 0 ? (Math.floor(animTime * 6) % 2 ? '#ff9a3c' : '#ffb85c') : '#5a5470');
+  line(upP(iso(0.45, 1.5), 26), upP(iso(1.3, 1.5), 26), '#5a6090');
+  for (let i = 0; i < 3; i++) { const k = iso(0.55 + i * 0.3, 1.5); bx.fillStyle = '#2f3352'; bx.fillRect(Math.round(k[0]), Math.round(k[1] - 30), 2, 2); }
+  // 上にのせたケーキ
+  for (let i = 0; i < 3; i++) { const t = iso(0.45 + i * 0.35, 0.7); bx.fillStyle = '#f6d264'; bx.fillRect(Math.round(t[0] - 2), Math.round(t[1] - 38), 5, 3); bx.fillStyle = '#fff8dc'; bx.fillRect(Math.round(t[0] - 2), Math.round(t[1] - 38), 5, 1); }
+  void f; void g;
+}
+function drawShelf() {
+  box(2.0, 0.12, 3.0, 0.5, 30, '#d9a66d', '#9a6139', '#b47a48');
+  for (let r = 0; r < 3; r++) {
+    line(upP(iso(2.0, 0.62), 9 + r * 9), upP(iso(5.0, 0.62), 9 + r * 9), '#7a4b2b');
+    for (let i = 0; i < 4; i++) {
+      const p = iso(2.4 + i * 0.7, 0.62); const x = Math.round(p[0] - 4), y = Math.round(p[1] - 16 - r * 9);
+      bx.fillStyle = '#5a3418'; bx.fillRect(x - 1, y - 1, 9, 8);
+      if ((i + r) % 3 === 0) { bx.fillStyle = '#fff3d6'; bx.fillRect(x, y, 7, 6); bx.fillStyle = '#e8a33a'; bx.fillRect(x, y + 2, 7, 2); }
+      else { bx.fillStyle = (i + r) % 3 === 1 ? '#d88a3a' : '#e9b65a'; bx.fillRect(x, y, 7, 6); bx.fillStyle = '#f7d895'; bx.fillRect(x + 1, y + 1, 4, 2); bx.fillStyle = '#a8602a'; bx.fillRect(x + 2, y + 4, 3, 1); }
+    }
+  }
+}
+function drawCounter(s) {
+  box(1.3, 2.2, 3.8, 0.9, 13, '#f2dcb2', '#a8703f', '#c08551');
+  for (let i = 0; i < 12; i++) { const p = iso(1.3 + i * 0.32, 3.1); line([p[0], p[1] - 1], [p[0], p[1] - 12], 'rgba(70,35,15,.35)'); }
+  // ガラスのショーケース
+  box(2.4, 2.28, 2.6, 0.75, 10, 'rgba(220,245,252,.55)', 'rgba(170,215,232,.75)', 'rgba(195,232,245,.75)', 13);
+  const n = Math.min(4, Math.ceil(s.stock / 8));
+  for (let i = 0; i < n; i++) {
+    const p = iso(2.75 + i * 0.6, 2.6);
+    const x = Math.round(p[0] - 4), y = Math.round(p[1] - 19);
+    bx.fillStyle = '#5a3418'; bx.fillRect(x - 1, y - 2, 10, 8);
+    bx.fillStyle = '#fffbe8'; bx.fillRect(x, y - 1, 8, 2);
+    bx.fillStyle = '#f6d264'; bx.fillRect(x, y + 1, 8, 2);
+    bx.fillStyle = '#b8742c'; bx.fillRect(x, y + 3, 8, 1);
+    bx.fillStyle = '#f6d264'; bx.fillRect(x, y + 4, 8, 1);
+    bx.fillStyle = '#e05a4f'; bx.fillRect(x + 3, y - 2, 2, 1);
+  }
+  for (let i = 0; i < 0; i++) {
+    const p = iso(0, 0);
+    const x = Math.round(p[0] - 2), y = Math.round(p[1] - 18);
+    bx.fillStyle = '#ffffff'; bx.fillRect(x - 1, y + 3, 7, 1);
+    bx.fillStyle = '#c98a2c'; bx.fillRect(x, y + 1, 5, 2);
+    bx.fillStyle = '#f6d264'; bx.fillRect(x, y - 1, 5, 2);
+    bx.fillStyle = '#fffbe8'; bx.fillRect(x, y - 2, 5, 1);
+    if (i % 2) { bx.fillStyle = '#e05a4f'; bx.fillRect(x + 2, y - 3, 1, 1); }
+  }
+  const gl = iso(2.5, 3.03); line([gl[0] + 3, gl[1] - 22], [gl[0] + 9, gl[1] - 15], 'rgba(255,255,255,.8)');
+  // レジ
+  box(1.45, 2.35, 0.65, 0.55, 6, '#9aa2ab', '#666d76', '#7c838c', 13);
+  const r = iso(1.75, 2.4); bx.fillStyle = '#7fe0a0'; bx.fillRect(Math.round(r[0] - 2), Math.round(r[1] - 24), 5, 3);
+}
+function drawTable(tx, ty, col) {
+  const c = iso(tx + 0.4, ty + 0.4);
+  // いす
+  box(tx + 0.15, ty + 1.0, 0.38, 0.38, 5, col, '#a8703f', '#bf8550');
+  box(tx + 1.0, ty + 0.15, 0.38, 0.38, 5, col, '#a8703f', '#bf8550');
+  bx.fillStyle = '#6b4226'; bx.fillRect(Math.round(c[0] - 1), Math.round(c[1] - 7), 3, 7);
+  ell(c[0], c[1] - 8, 10, 5.5, '#6b4226');
+  ell(c[0], c[1] - 9, 9, 4.5, '#e9c08a');
+  ell(c[0] - 2, c[1] - 10, 4, 1.5, '#f5d6a6');
+  bx.fillStyle = '#ffffff'; bx.fillRect(Math.round(c[0] - 2), Math.round(c[1] - 11), 4, 2);
+  bx.fillStyle = '#f4c548'; bx.fillRect(Math.round(c[0] + 3), Math.round(c[1] - 12), 2, 3);
+}
+function drawPlant(gx, gy, big) {
+  const [x, y] = iso(gx, gy);
+  bx.fillStyle = '#b8683c'; bx.fillRect(Math.round(x - 4), Math.round(y - 7), 8, 7); bx.fillStyle = '#d27e4a'; bx.fillRect(Math.round(x - 4), Math.round(y - 8), 8, 2);
+  const g = big ? 1.5 : 1;
+  ell(x, y - 14 * g, 7 * g, 6 * g, '#3f8a45'); ell(x - 3, y - 17 * g, 4 * g, 4 * g, '#5fae5a'); ell(x + 3, y - 12 * g, 4 * g, 3 * g, '#5fae5a'); ell(x - 1, y - 19 * g, 2 * g, 2 * g, '#86cf6e');
+}
 function drawRoom(dt) {
   if (Math.abs((cv.clientWidth || CW) - CW) > 1) resize();
   const st = G.st, s = me(); if (!s) return;
-  animTime += dt;
+  animTime += dt; if (bakeT > 0) bakeT -= dt;
   syncStaff(s); moveAgents(dt);
   const open = st.ph === 'day';
   bx.clearRect(0, 0, LW, LH);
-  bx.fillStyle = '#eaf1dc'; bx.fillRect(0, 0, LW, LH);
-  // 床
-  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
-    const c = (gx + gy) % 2 ? '#b97a4b' : '#ad7045';
-    poly([iso(gx, gy), iso(gx + 1, gy), iso(gx + 1, gy + 1), iso(gx, gy + 1)], c);
-  }
-  if (s.reno >= 3) poly([iso(1.6, 4.2), iso(5.6, 4.2), iso(5.6, 6.6), iso(1.6, 6.6)], '#f2c86a');
-  if (s.reno >= 3) poly([iso(1.9, 4.45), iso(5.3, 4.45), iso(5.3, 6.35), iso(1.9, 6.35)], '#e9b44c');
-  // 壁（左＝入口側、右＝窓側）
-  const up = (p, h) => [p[0], p[1] - h];
-  const L0 = iso(0, 0), L1 = iso(0, N), R1 = iso(N, 0);
-  poly([L0, L1, up(L1, WH), up(L0, WH)], '#f7f2e8');
-  poly([L0, R1, up(R1, WH), up(L0, WH)], '#fffaf0');
-  bx.strokeStyle = 'rgba(160,140,110,.25)'; bx.lineWidth = 1;
-  for (let h = 8; h < WH; h += 7) { bx.beginPath(); bx.moveTo(...up(L1, h)); bx.lineTo(...up(L0, h)); bx.lineTo(...up(R1, h)); bx.stroke(); }
-  for (let i = 1; i < N * 2; i++) { const a = iso(0, i / 2), b = iso(i / 2, 0); bx.beginPath(); bx.moveTo(a[0], a[1] - 8); bx.lineTo(a[0], a[1] - WH); bx.moveTo(b[0], b[1] - 8); bx.lineTo(b[0], b[1] - WH); bx.stroke(); }
-  poly([L0, L1, up(L1, 7), up(L0, 7)], '#8a5634'); poly([L0, R1, up(R1, 7), up(L0, 7)], '#9a6038');
-  poly([up(L0, WH), up(L1, WH), up(L1, WH + 4), up(L0, WH + 4)], '#6b4226'); poly([up(L0, WH), up(R1, WH), up(R1, WH + 4), up(L0, WH + 4)], '#7a4b2b');
-  // 窓（右壁）
-  const w0 = iso(4.2, 0), w1 = iso(6.2, 0);
-  poly([up(w0, 16), up(w1, 16), up(w1, 38), up(w0, 38)], '#7a4b2b');
-  poly([up(w0, 18), up(w1, 18), up(w1, 36), up(w0, 36)], open ? '#a8dcf0' : '#3b3f6b');
-  poly([up(w0, 18), up(w1, 18), up(w1, 20), up(w0, 20)], '#f4c548');
-  // メニューのポスター（右壁）
-  const p0 = iso(1.2, 0), p1 = iso(2.6, 0);
-  poly([up(p0, 18), up(p1, 18), up(p1, 38), up(p0, 38)], '#fff3c4'); poly([up(p0, 18), up(p1, 18), up(p1, 20), up(p0, 20)], s.color);
-  // ドア（左壁）
-  const d0 = iso(0, 4.6), d1 = iso(0, 6.0);
-  poly([d0, d1, up(d1, 30), up(d0, 30)], '#7a4b2b');
-  poly([up(d0, 2), up(d1, 2), up(d1, 28), up(d0, 28)], open ? '#cfe8d0' : '#5a4636');
-  // 植物とライト（改装で増える）
+  bx.fillStyle = '#d3dabd'; bx.fillRect(0, 0, LW, LH);
+  const e0 = iso(0, N), e1 = iso(N, N), e2 = iso(N, 0);
+  poly([e0, e1, [e1[0], e1[1] + 5], [e0[0], e0[1] + 5]], '#5a3a22'); poly([e1, e2, [e2[0], e2[1] + 5], [e1[0], e1[1] + 5]], '#4a2e1a');
+  bx.fillStyle = 'rgba(60,40,20,.12)'; bx.beginPath(); bx.ellipse(OX, iso(N, N)[1] + 6, N * TW / 2, 5, 0, 0, 7); bx.fill();
+  drawFloor();
+  drawWalls(s, open);
   const things = [];
-  things.push({d:0.3 + 0.3, f:() => box(0.25, 0.3, 1.3, 1.2, 28, '#c5cbe6', '#7f8bc2', '#97a2d4')}); // オーブン
-  things.push({d:2.2 + 0.4, f:() => { box(2.0, 0.15, 3.0, 0.55, 22, '#d6a46b', '#a8703f', '#bf8550'); for (let i = 0; i < 5; i++) { const [x, y] = iso(2.3 + i * 0.55, 0.25); R(x - 2, y - 16, 4, 3, ['#ffd25a', '#f4a3b5', '#9bd18b', '#ffffff', '#ffb35c'][i]); } }});
-  const n = Math.min(10, s.stock);
-  things.push({d:1.6 + 2.2 + 1.5, f:() => {
-    box(1.4, 2.25, 3.6, 0.85, 11, '#f0d6a8', '#b07a48', '#c88f58');
-    box(2.5, 2.3, 2.4, 0.75, 7, 'rgba(210,240,250,.75)', 'rgba(170,215,230,.8)', 'rgba(190,230,240,.8)', 11);
-    for (let i = 0; i < n; i++) { const [x, y] = iso(2.75 + (i % 5) * 0.42, 2.55 + Math.floor(i / 5) * 0.3); R(x - 2, y - 15, 4, 3, '#ffd25a'); R(x - 2, y - 15, 4, 1, '#fff4c8'); }
-    box(1.55, 2.4, 0.6, 0.55, 5, '#9aa0a8', '#6f747c', '#80868e', 11);
-  }});
-  TABLES.slice(0, Math.min(5, s.reno)).forEach(([tx, ty]) => {
-    things.push({d:tx + ty + 0.7, f:() => { box(tx, ty, 0.8, 0.8, 7, '#e9c08a', '#a8703f', '#bf8550'); }});
-    things.push({d:tx + ty + 1.1, f:() => { box(tx + 0.1, ty + 1.0, 0.35, 0.35, 4, s.color, '#0003', '#0002'); box(tx + 1.0, ty + 0.1, 0.35, 0.35, 4, s.color, '#0003', '#0002'); }});
-  });
-  if (s.reno >= 2) things.push({d:6.4 + 0.3, f:() => { box(6.3, 0.2, 0.5, 0.5, 6, '#c07a4a', '#8a5634', '#9a6038'); const [x, y] = iso(6.55, 0.45); bx.fillStyle = '#5fae5a'; bx.beginPath(); bx.arc(x, y - 12, 5, 0, 7); bx.fill(); bx.fillStyle = '#7ccf6a'; bx.beginPath(); bx.arc(x - 1, y - 14, 3, 0, 7); bx.fill(); }});
-  if (s.reno >= 4) things.push({d:0.3 + 6.4, f:() => { box(0.2, 6.3, 0.5, 0.5, 6, '#c07a4a', '#8a5634', '#9a6038'); const [x, y] = iso(0.45, 6.55); bx.fillStyle = '#5fae5a'; bx.beginPath(); bx.arc(x, y - 12, 5, 0, 7); bx.fill(); }});
+  things.push({d:1.4, f:drawOven});
+  things.push({d:3.0, f:drawShelf});
+  things.push({d:5.6, f:() => drawCounter(s)});
+  TABLES.slice(0, nTables(s.reno)).forEach(([tx, ty]) => things.push({d:tx + ty + 0.8, f:() => drawTable(tx, ty, '#d9a441')}));
+  things.push({d:6.9, f:() => drawPlant(6.45, 0.45, s.reno >= 2)});
+  if (s.reno >= 2) things.push({d:6.9, f:() => drawPlant(0.45, 6.45, s.reno >= 4)});
+  if (s.reno >= 4) things.push({d:7.6, f:() => drawPlant(6.5, 3.0, false)});
   for (const a of staffAgents) things.push({d:a.x + a.y, f:() => person(a.x, a.y, {...a, walk:false})});
-  for (const a of agents) things.push({d:a.x + a.y, f:() => person(a.x, a.y, {...a, sit:a.st === 'eat'})});
+  for (const a of agents) things.push({d:a.x + a.y + (a.st === 'eat' ? 0.3 : 0), f:() => person(a.x, a.y, {...a, sit:a.st === 'eat'})});
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
-  if (!open) { bx.fillStyle = 'rgba(40,30,60,.28)'; bx.fillRect(0, 0, LW, LH); }
-  // 拡大して表示
+  drawLamp(4.4, 2.7); if (s.reno >= 2) drawLamp(4.9, 4.9); if (s.reno >= 3) drawLamp(2.5, 5.6);
+  // 湯気
+  if (open && Math.random() < (bakeT > 0 ? 0.6 : 0.2)) steam.push({x:iso(0.9, 0.9)[0] + (Math.random() - 0.5) * 8, y:iso(0.9, 0.9)[1] - 40, t:0});
+  for (const p of steam) { p.t += dt; p.y -= dt * 10; p.x += Math.sin(p.t * 4 + p.y) * dt * 4; bx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.75 - p.t * 0.5)})`; bx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
+  steam = steam.filter(p => p.t < 1.5);
+  if (!open) { bx.fillStyle = 'rgba(50,35,70,.25)'; bx.fillRect(0, 0, LW, LH); }
+  // 拡大
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(buf, 0, 0, LW, LH, 0, 0, LW * SC * DPR, LH * SC * DPR);
-  // 文字（くっきり描く）
   ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
   const font = px => `${px}px "DotGothic16","Hiragino Sans",sans-serif`;
+  ctx.textAlign = 'center';
   // 看板
-  const name = s.shop;
-  ctx.font = font(7); const tw = ctx.measureText(name).width + 10;
-  ctx.fillStyle = '#6b4226'; ctx.fillRect(LW / 2 - tw / 2 - 1, 3, tw + 2, 12); ctx.fillStyle = '#ffd96b'; ctx.fillRect(LW / 2 - tw / 2, 4, tw, 10);
-  ctx.fillStyle = '#4a2f1b'; ctx.textAlign = 'center'; ctx.fillText(name, LW / 2, 12);
-  // ポスターの絵文字
-  const pc = iso(1.9, 0); ctx.font = font(9); ctx.fillText(menu(s.cur).emoji, pc[0] + 1, pc[1] - 24);
-  // 値札
-  const tg = iso(3.2, 3.0); ctx.font = font(6);
-  const pt = yen(s.price); const pw = ctx.measureText(pt).width + 6;
-  ctx.fillStyle = '#4a2f1b'; ctx.fillRect(tg[0] - pw / 2 - 1, tg[1] - 3, pw + 2, 9); ctx.fillStyle = '#fff'; ctx.fillRect(tg[0] - pw / 2, tg[1] - 2, pw, 7);
-  ctx.fillStyle = '#4a2f1b'; ctx.fillText(pt, tg[0], tg[1] + 3.5);
-  if (s.stock === 0 && open) { const [x, y] = iso(3.6, 2.4); ctx.fillStyle = '#e05a4f'; ctx.fillRect(x - 15, y - 30, 30, 9); ctx.fillStyle = '#fff'; ctx.fillText('品切れ', x, y - 23.5); }
-  if (!open) { const [x, y] = iso(0, 5.3); ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 15, y - 26, 30, 9); ctx.fillStyle = '#ffd96b'; ctx.fillText('準備中', x, y - 19.5); }
+  ctx.font = font(7); const tw = ctx.measureText(s.shop).width + 12;
+  ctx.fillStyle = '#6b4226'; ctx.fillRect(LW / 2 - tw / 2 - 1, 2, tw + 2, 13); ctx.fillStyle = '#ffd96b'; ctx.fillRect(LW / 2 - tw / 2, 3, tw, 11);
+  ctx.fillStyle = '#fff3b0'; ctx.fillRect(LW / 2 - tw / 2, 3, tw, 2);
+  ctx.fillStyle = '#4a2f1b'; ctx.fillText(s.shop, LW / 2, 12);
+  // ポスターの中身
+  const pc = iso(3.1, 0); ctx.font = font(13); ctx.fillText(menu(s.cur).emoji, pc[0], pc[1] - 34);
+  ctx.font = font(6);
+  if (s.stock === 0 && open) { const [x, y] = iso(3.7, 2.5); ctx.fillStyle = '#e05a4f'; ctx.fillRect(x - 15, y - 34, 30, 9); ctx.fillStyle = '#fff'; ctx.fillText('品切れ', x, y - 27.5); }
+  if (!open) { const [x, y] = iso(0, 5.25); ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 15, y - 44, 30, 9); ctx.fillStyle = '#ffd96b'; ctx.fillText('準備中', x, y - 37.5); }
   if (st.fest.active) { ctx.fillStyle = '#e05a4f'; ctx.font = font(6); ctx.fillText('🏮 まつり開催中 🏮', LW / 2, 24); }
   // ふきだし
   ctx.font = font(6);
-  for (const b of bubbles) {
-    b.t -= dt; const a = b.a; const [x, y] = iso(a.x, a.y);
-    const yy = y - (a.st === 'eat' ? 14 : 17) - 9;
-    const w = ctx.measureText(b.text).width + 6;
+  for (const b of bubbles) b.t -= dt;
+  const placed = [];
+  for (const b of bubbles.filter(b => b.t > 0).slice(-2)) {
+    const a = b.a; const [x0, y] = iso(a.x, a.y);
+    const w = ctx.measureText(b.text).width + 8;
+    const x = clamp(x0, w / 2 + 2, LW - w / 2 - 2);
+    let yy = y - (a.st === 'eat' ? 14 : 16) - 16;
+    for (const o of agents.concat(staffAgents)) { if (o === a) continue; const [hx, hy] = iso(o.x, o.y); const top = hy - (o.st === 'eat' ? 14 : 17); if (Math.abs(hx - x) < w / 2 + 5 && yy + 14 > top && yy < top + 8) yy = top - 15; }
+    for (const q of placed) if (Math.abs(q[0] - x) < (w + q[2]) / 2 && Math.abs(q[1] - yy) < 12) yy = q[1] - 13;
+    placed.push([x, yy, w]);
     ctx.globalAlpha = Math.min(1, b.t * 3);
-    ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - w / 2 - 1, yy - 1, w + 2, 10); ctx.fillStyle = '#fff'; ctx.fillRect(x - w / 2, yy, w, 8);
-    ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 1, yy + 9, 2, 2);
-    ctx.fillText(b.text, x, yy + 6.5);
+    ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - w / 2 - 2, yy - 2, w + 4, 12); ctx.fillStyle = '#fff'; ctx.fillRect(x - w / 2, yy, w, 8);
+    ctx.fillStyle = '#4a2f1b'; ctx.beginPath(); ctx.moveTo(x0 - 3, yy + 10); ctx.lineTo(x0 + 3, yy + 10); ctx.lineTo(x0, yy + 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a2f1b'; ctx.fillText(b.text, x, yy + 6.5);
     ctx.globalAlpha = 1;
   }
   bubbles = bubbles.filter(b => b.t > 0 && !b.a.gone);
-  // +¥ ポップ
+  // +¥（コイン付き）
   ctx.font = font(7);
   for (const p of pops) {
     p.t += dt; if (p.t < 0) continue; const [x, y] = iso(p.gx, p.gy);
+    const yy = y - 30 - p.t * 16;
     ctx.globalAlpha = Math.max(0, 1 - p.t / 1.1);
-    ctx.fillStyle = '#6b4226'; ctx.fillText(p.text, x + 0.5, y - 20 - p.t * 14 + 0.5);
-    ctx.fillStyle = '#ffd23f'; ctx.fillText(p.text, x, y - 20 - p.t * 14);
+    ctx.fillStyle = '#c98a1c'; ctx.beginPath(); ctx.arc(x - 12, yy - 2.5, 3.2, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(x - 12, yy - 2.5, 2.2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a2412'; for (const [ox, oy] of [[-.6, 0], [.6, 0], [0, -.6], [0, .6]]) ctx.fillText(p.text, x + 2 + ox, yy + oy);
+    ctx.fillStyle = '#ffd84a'; ctx.fillText(p.text, x + 2, yy);
     ctx.globalAlpha = 1;
   }
   pops = pops.filter(p => p.t < 1.1);
+  // 値札（いちばん手前）
+  const tg = iso(4.7, 3.2); ctx.font = font(6);
+  const pt = yen(s.price); const pw = ctx.measureText(pt).width + 6;
+  ctx.fillStyle = '#4a2f1b'; ctx.fillRect(tg[0] - pw / 2 - 1, tg[1] - 4, pw + 2, 9); ctx.fillStyle = '#fff'; ctx.fillRect(tg[0] - pw / 2, tg[1] - 3, pw, 7);
+  ctx.fillStyle = '#4a2f1b'; ctx.fillText(pt, tg[0], tg[1] + 2.5);
 }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { agents = agents.filter(x => x.st === 'eat').slice(0, 4); bubbles = []; pops = []; seatTaken = new Set(agents.map(x => x.seat && x.seat.join()).filter(Boolean)); } });
 let lastT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
