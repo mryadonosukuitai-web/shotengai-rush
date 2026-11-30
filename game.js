@@ -909,13 +909,33 @@ function saveMe(r) {
 }
 function lmsg(t) { $('#lmsg').textContent = t; }
 
-function startHost() {
-  const code = makeCode();
-  lmsg('部屋をつくってる…');
+// ===== 試合の途中保存（ホストが閉じても続きから） =====
+const GAME_KEY = 'shotengai_game_v1';
+function saveGame() {
+  const H = G.host; if (!H || !G.isHost) return;
+  if (H.phase !== 'day' && H.phase !== 'report') { try { localStorage.removeItem(GAME_KEY); } catch (e) {} return; }
+  try { localStorage.setItem(GAME_KEY, JSON.stringify({code:G.code, at:Date.now(), day:H.day, host:H}, (k, v) => v instanceof Set ? {__set:[...v]} : v)); } catch (e) {}
+}
+function loadGame() {
+  try { const g = JSON.parse(localStorage.getItem(GAME_KEY), (k, v) => v && v.__set ? new Set(v.__set) : v);
+    if (g && g.host && Date.now() - g.at < 12 * 3600 * 1000 && (g.host.phase === 'day' || g.host.phase === 'report')) return g; } catch (e) {}
+  return null;
+}
+function restoreHost(data) {
+  const H = Object.assign(new Host(), data);
+  for (const sh of H.shops) if (!sh.bot && sh.conn !== 'host') sh.online = false;
+  H.sendT = 0; H.ready = H.ready instanceof Set ? H.ready : new Set();
+  return H;
+}
+addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame(); });
+function startHost(fixedCode, resume, tries = 0) {
+  const code = fixedCode || makeCode();
+  lmsg(resume ? '試合を復活させてる…（友だちは自動でもどってくる）' : '部屋をつくってる…');
   const peer = new Peer(PEER_PREFIX + code, {debug:1});
   peer.on('open', () => {
     if (G.host) return; // 通信が切れてつなぎ直したときは、ゲームを作り直さない
-    G.peer = peer; G.isHost = true; G.code = code; G.myConn = 'host'; G.host = new Host();
+    G.peer = peer; G.isHost = true; G.code = code; G.myConn = 'host'; G.host = resume ? restoreHost(resume.host) : new Host();
     peer.on('connection', conn => {
       conn.on('open', () => G.conns.set(conn.peer, conn));
       conn.on('data', d => { if (!G.conns.has(conn.peer)) G.conns.set(conn.peer, conn); G.host.handle(conn.peer, d); });
@@ -924,17 +944,20 @@ function startHost() {
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
     G.host.handle('host', {t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
-    let last = performance.now();
-    const step = () => { const now = performance.now(); G.host.tick(Math.min(0.5, (now - last) / 1000)); last = now; };
+    if (resume) G.host.say(`${G.name || 'ホスト'}がもどってきた！ 試合再開するぜー！`);
+    let last = performance.now(), saveT = 0;
+    const step = () => { const now = performance.now(); const dt = Math.min(0.5, (now - last) / 1000); G.host.tick(dt); last = now; saveT += dt; if (saveT > 3) { saveT = 0; saveGame(); } };
     try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], {type:'text/javascript'}))); w.onmessage = step; }
     catch (e) { setInterval(step, 100); }
     history.replaceState(null, '', '?room=' + code);
   });
   peer.on('error', e => {
-    if (e.type === 'unavailable-id') { peer.destroy(); startHost(); }
+    if (e.type === 'unavailable-id') { peer.destroy(); if (fixedCode && tries < 40) { lmsg('部屋を取りもどしてる…（' + (tries + 1) + '）'); setTimeout(() => startHost(fixedCode, resume, tries + 1), 3000); } else startHost(); }
     else if (!G.started) { lmsg('つながらなかった：' + e.type); $('#bHost').disabled = false; }
   });
 }
+// ホストから6秒なにも届かなければ、切れたとみなしてつなぎ直す（ホストがアプリを閉じたとき用）
+setInterval(() => { if (G.isHost || !G.started || !G.hostConn || !G.code) return; if (Date.now() - (G.lastRx || Date.now()) > 6000) { G.lastRx = Date.now(); toast('ホストが落ちた！もどってくるまで待ってるぜー（自動でつなぎ直す）'); try { G.hostConn.close(); } catch (e) {} clearTimeout(G.rejoinT); G.rejoinT = setTimeout(() => startJoin(G.code), 1500); } }, 2000);
 function startJoin(code) {
   lmsg('つないでる…');
   G.code = code;
@@ -945,7 +968,7 @@ function startJoin(code) {
     G.hostConn = conn;
     const to = setTimeout(() => { if (!G.started) { lmsg('部屋が見つからない。コードを確認してね'); $('#bJoin').disabled = false; } }, 12000);
     conn.on('open', () => { clearTimeout(to); conn.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()}); });
-    conn.on('data', onMsg);
+    G.lastRx = Date.now(); conn.on('data', m => { G.lastRx = Date.now(); onMsg(m); });
     conn.on('close', () => { if (G.started) { toast('ホストとの接続が切れた！わり！もう一度つなぐぜー'); clearTimeout(G.rejoinT); G.rejoinT = setTimeout(() => startJoin(code), 2500); } });
   };
   if (peer.open) go(); else peer.on('open', go);
@@ -2288,7 +2311,13 @@ function frame(ts) {
     localStorage.setItem('shotengai', JSON.stringify({key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre}));
     return true;
   };
-  $('#bHost').onclick = () => { if (ready()) { $('#bHost').disabled = true; startHost(); } };
+  $('#bHost').onclick = () => { if (ready()) { $('#bHost').disabled = true; try { localStorage.removeItem(GAME_KEY); } catch (e) {} startHost(); } };
+  { const sv = loadGame(); if (sv) { const box = document.createElement('div'); box.className = 'win'; box.id = 'resumeBox';
+      box.innerHTML = `<div class="ttl">試合のとちゅうがある</div><div class="bd"><div style="font-size:14px">部屋 <b>${esc(sv.code)}</b>・${sv.day ? sv.day + '日目' : '開店準備'}（${Math.max(1, Math.round((Date.now() - sv.at) / 60000))}分前）</div><div class="note">あなたがホストの試合。「続きから」を押すと同じ部屋が復活して、友だちも自動でもどってくる</div><button class="pbtn go" id="bResume">続きから</button><button class="pbtn sub" id="bDrop" style="margin-top:6px">この試合はやめる</button></div>`;
+      $('.hero').after(box);
+      $('#bResume').onclick = () => { $('#bResume').disabled = true; const me = sv.host.shops.find(x => x.conn === 'host') || {}; G.name = me.name || G.name; G.shop = me.shop || G.shop; G.started = true; startHost(sv.code, sv); };
+      $('#bDrop').onclick = () => { if (confirm('とちゅうの試合を消す？')) { localStorage.removeItem(GAME_KEY); box.remove(); } };
+      if (room === sv.code) lmsg('とちゅうの試合がある。上の「続きから」を押してね'); } }
   $('#bJoin').onclick = () => {
     const code = $('#iCode').value.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) { lmsg('コードは4文字のアルファベット'); return; }
