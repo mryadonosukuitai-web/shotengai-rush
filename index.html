@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1b1f3a">
+<title>商店街ラッシュ</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#14172e;color:#fff;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100%;position:relative;padding-bottom:env(safe-area-inset-bottom)}
+.screen{display:none;padding:16px}
+.screen.on{display:block}
+h1{font-size:28px;margin:18px 0 6px;letter-spacing:.04em}
+.sub{opacity:.8;font-size:13px;line-height:1.7}
+label{display:block;font-size:12px;opacity:.8;margin:14px 0 6px}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-size:16px;outline:none;font-family:inherit}
+.colors{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.sw.on{border-color:#fff}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:14px;font-size:16px;font-weight:800;background:#ffd25a;color:#2a2000;font-family:inherit;margin-top:12px}
+.btn.ghost{background:rgba(255,255,255,.12);color:#fff}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+#lmsg{min-height:20px;font-size:13px;color:#ffc9a8;margin-top:10px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px;margin-top:12px}
+.code{font-size:40px;font-weight:900;letter-spacing:.25em;text-align:center;margin:4px 0}
+.plist div{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between}
+/* ゲーム画面 */
+#game{padding:0}
+#top{position:sticky;top:0;z-index:5;background:#1b1f3a;padding:10px 12px 8px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid rgba(255,255,255,.08)}
+#topRow{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+#cash{font-size:20px;font-weight:900}
+#timebar{height:6px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:6px;overflow:hidden}
+#timebar div{height:100%;background:#ffd25a;width:0;transition:width .25s linear}
+#evpill{font-size:12px;margin-top:6px;opacity:.9}
+#street{display:block;width:100%;height:190px;background:#2a3058}
+#me{padding:10px 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat{background:rgba(255,255,255,.06);border-radius:10px;padding:7px 8px;font-size:11px;opacity:.95}
+.stat b{display:block;font-size:16px;margin-top:2px}
+.today{font-size:12px;opacity:.85;margin:8px 0 2px;line-height:1.6}
+.acts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.act{border:0;border-radius:14px;padding:12px 8px;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);color:#fff;font-family:inherit;line-height:1.35}
+.act small{display:block;font-weight:500;font-size:11px;opacity:.75}
+.act.y{background:#ffd25a;color:#2a2000}
+.act.y small{opacity:.8}
+.act:active{transform:scale(.97)}
+.tabs{display:flex;gap:6px;margin:12px 0 4px}
+.tab{flex:1;padding:8px;border-radius:10px;background:rgba(255,255,255,.08);text-align:center;font-size:13px}
+.tab.on{background:rgba(255,210,90,.25)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);text-align:right}
+td:first-child,th:first-child{text-align:left}
+/* 決算・終了 */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(10,12,30,.96);overflow:auto;display:none;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}
+.sheet.on{display:block}
+.sheet .inner{max-width:480px;margin:0 auto}
+.tip{background:rgba(255,210,90,.1);border-left:4px solid #ffd25a;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.7}
+.tip .k{font-weight:900;color:#ffd25a;font-size:12px}
+.pl td{font-size:13px}
+.pl tr.sum td{font-weight:900;border-top:1px solid rgba(255,255,255,.3)}
+.neg{color:#ff8a8a}.pos{color:#8af0a8}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-size:13px;z-index:50;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%}
+#news{font-size:12px;padding:6px 12px;background:rgba(255,210,90,.12);min-height:28px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ロビー -->
+  <div class="screen on" id="sLobby">
+    <h1>🏪 商店街ラッシュ</h1>
+    <div class="sub">5人で同じ商店街にお店を出して、お客を取り合う経営ゲーム。<br>1日1分×8日。仕入れ・値段・広告・スタッフを決めて、いちばん稼いだ人の勝ち。<br>毎日の決算で、経営の考え方が自然に身につく。</div>
+    <label>あなたのなまえ</label><input id="iName" maxlength="8" placeholder="たろう">
+    <label>お店の名前</label><input id="iShop" maxlength="10" placeholder="たろうベーカリー">
+    <label>お店の色</label><div class="colors" id="colors"></div>
+    <button class="btn" id="bHost">部屋をつくる</button>
+    <label>友だちの部屋に入る</label>
+    <div class="row"><input id="iCode" maxlength="4" placeholder="コード4文字" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="btn ghost" id="bJoin" style="margin-top:0;flex:0 0 100px">参加</button></div>
+    <div id="lmsg"></div>
+  </div>
+
+  <!-- 待合室 -->
+  <div class="screen" id="sWait">
+    <h1>🏪 待合室</h1>
+    <div class="card"><div class="sub" style="text-align:center">部屋コード</div><div class="code" id="wCode"></div>
+      <button class="btn ghost" id="bShare">📨 友だちを招待（LINEなど）</button></div>
+    <div class="card"><div class="sub">参加しているお店（最大5店）</div><div class="plist" id="wList"></div></div>
+    <div id="hostCtl">
+      <button class="btn ghost" id="bBot">🤖 CPUのお店を足す</button>
+      <button class="btn" id="bStart">開店！ゲームスタート</button>
+    </div>
+    <div class="sub" id="wWait" style="text-align:center;margin-top:16px">ホストがスタートするのを待ってね</div>
+  </div>
+
+  <!-- ゲーム -->
+  <div class="screen" id="game">
+    <div id="top">
+      <div id="topRow"><div id="dayl"></div><div id="cash"></div></div>
+      <div id="timebar"><div></div></div>
+      <div id="evpill"></div>
+    </div>
+    <canvas id="street"></canvas>
+    <div id="news"></div>
+    <div id="me">
+      <div class="stats" id="stats"></div>
+      <div class="today" id="today"></div>
+      <div class="tabs"><div class="tab on" data-tab="act">お店を動かす</div><div class="tab" data-tab="rival">ライバル</div><div class="tab" data-tab="book">決算</div></div>
+      <div id="tAct">
+        <div class="acts" id="acts"></div>
+      </div>
+      <div id="tRival" style="display:none"></div>
+      <div id="tBook" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- 決算シート -->
+  <div class="sheet" id="sheet"><div class="inner" id="sheetIn"></div></div>
+  <div id="toast"></div>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
