@@ -76,6 +76,8 @@ body.quickpad .qdup{display:none}
 #tut.top{top:30px;bottom:auto;padding:4px 8px;font-size:12px}
 .fi{height:1.35em;vertical-align:-0.3em;margin-right:2px}
 .mcard .e .fi{height:38px;margin:0}
+#custcard{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;background:rgba(255,248,232,.97);border:3px solid var(--brown);border-radius:10px;padding:6px 8px;font-size:12px;line-height:1.5;display:none}
+#custcard.on{display:block}
 .chq{font-size:13px;font-weight:bold}
 .qchip{background:#ffd9c2;border:2px solid #e07a3c;border-radius:8px;padding:5px 8px;margin:4px 0;font-size:12px;cursor:pointer}
 #cele.dark{top:0;bottom:0;left:0;right:0;align-items:center;background:rgba(30,18,8,.62)}
@@ -181,9 +183,9 @@ tr.sum td{border-top:2px solid var(--brown)}
     <div class="hero"><img src="assets/hero.jpg" alt=""><div class="cap">シャッター街を、友だち5人でここまで。</div></div>
     <div class="note" style="text-align:center;margin:6px 12px 0">1人1店の店主。<b>稼いで勝つ</b>か、<b>みんなで街を育てる</b>か。<br>友だちの店に<b>客引き・うわさ・差し入れ</b>も。1試合10分。</div>
     <div class="win"><div class="ttl">あなたのお店</div><div class="bd">
+      <label>お店のジャンル（なにのお店にする？）</label><div class="gns" id="genres"></div>
       <label>なまえ</label><input id="iName" maxlength="8" placeholder="たろう">
       <label>お店の名前</label><input id="iShop" maxlength="10" placeholder="たろうベーカリー">
-      <label>お店のジャンル</label><div class="gns" id="genres"></div>
       <label>店主（あなた）</label><div class="avs" id="avatars"></div>
       <label>お店の色</label><div class="colors" id="colors"></div>
       <div class="note" id="meRec"></div>
@@ -230,6 +232,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=52"></script>
+<script src="game.js?v=54"></script>
 </body>
 </html>
