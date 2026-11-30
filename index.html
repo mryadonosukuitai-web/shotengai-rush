@@ -134,7 +134,7 @@ tr.sum td{border-top:2px solid var(--brown)}
 #cele .big span:first-child{margin-right:6px}
 @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes spin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--cream);border:3px solid var(--brown);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92%;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--cream);border:3px solid var(--brown);padding:8px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .3s;pointer-events:none;max-width:92%;box-shadow:0 3px 0 rgba(0,0,0,.2)}
 .code{font-size:40px;letter-spacing:.25em;text-align:center;margin:2px 0}
 .plist div{padding:7px 0;border-bottom:1px dashed var(--brown2);display:flex;justify-content:space-between;font-size:14px}
 .chip{display:inline-block;width:12px;height:12px;border:2px solid var(--brown);border-radius:3px;vertical-align:-1px;margin-right:4px}
@@ -197,6 +197,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=28"></script>
+<script src="game.js?v=32"></script>
 </body>
 </html>
