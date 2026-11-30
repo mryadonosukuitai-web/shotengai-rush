@@ -125,10 +125,11 @@ tr.sum td{border-top:2px solid var(--brown)}
 .bowl{font-size:64px;text-align:center;animation:stir 1s ease-in-out infinite}
 @keyframes stir{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
 /* お祝い演出 */
-#cele{position:absolute;left:6px;right:6px;top:6px;z-index:4;display:none;justify-content:center;pointer-events:none}
+#cele{position:absolute;left:6px;right:6px;bottom:48px;z-index:4;display:none;justify-content:center;pointer-events:none}
+#cele .msg{display:none!important}
 #cele.on{display:flex}
 #cele .box{text-align:center;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
-#cele .big{font-size:24px;color:#ffe04a;text-shadow:3px 3px 0 var(--brown),-2px -2px 0 var(--brown),2px -2px 0 var(--brown),-2px 2px 0 var(--brown);letter-spacing:.04em}
+#cele .big{font-size:20px;color:#ffe04a;text-shadow:3px 3px 0 var(--brown),-2px -2px 0 var(--brown),2px -2px 0 var(--brown),-2px 2px 0 var(--brown);letter-spacing:.04em}
 #cele .medal{width:54px;height:54px;margin:6px auto;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7b8,#f4c548 45%,#c98a1c);border:4px solid #8a5a12;display:flex;align-items:center;justify-content:center;font-size:34px;animation:spin 1.2s linear}
 #cele .msg{background:rgba(255,248,232,.95);border:3px solid var(--brown);border-radius:10px;padding:4px 10px;font-size:12px;display:inline-block;margin-top:2px;max-width:330px}
 #cele .big span:first-child{margin-right:6px}
@@ -197,6 +198,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=32"></script>
+<script src="game.js?v=33"></script>
 </body>
 </html>
