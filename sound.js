@@ -5,7 +5,7 @@ const SND = (() => {
   let mode = 2; // 2=全部 1=効果音だけ 0=なし
   try { const v = localStorage.getItem(KEY); if (v !== null) mode = +v; } catch (e) {}
   let ac = null, master = null, sfxBus = null, bgmBus = null, noiseBuf = null;
-  const LABEL = ['音なし', '効果音のみ', '音あり'];
+  const LABEL = ['音：なし', '音：効果音', '音：あり'];
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
