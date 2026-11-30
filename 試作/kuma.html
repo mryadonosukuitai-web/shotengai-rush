@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>商店街ラッシュ クマの店主 見本</title>
+<style>
+html,body{margin:0;background:#2a2d44;font-family:"Hiragino Maru Gothic ProN",sans-serif;color:#f3ead8}
+.wrap{max-width:520px;margin:0 auto;padding:10px}
+h1{font-size:15px;margin:6px 2px 8px}
+canvas{width:100%;border-radius:14px;display:block;background:#d8e4c8}
+.ui{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ui button{flex:1 1 30%;background:#fff8ea;border:3px solid #8a5a3a;border-radius:14px;padding:9px 6px;font-family:inherit;font-weight:bold;color:#6a4026;font-size:14px;box-shadow:0 3px 0 #8a5a3a}
+.note{font-size:12px;opacity:.8;margin:10px 2px;line-height:1.6}
+</style></head><body><div class="wrap">
+<h1>ふわふわ店主の見本（ChatGPTで作った絵をゲームの中で動かしてる）</h1>
+<canvas id="c" width="1000" height="1000"></canvas>
+<div class="ui">
+  <button onclick="mode='walk'">歩く</button><button onclick="mode='joy'">喜ぶ</button><button onclick="mode='sit'">座って食べる</button>
+  <button onclick="mode='wave'">いらっしゃいませ</button><button onclick="bg=bg==='room'?'soft':'room'">背景を切りかえ</button>
+</div>
+<div class="note">背景「いまの店の中」はいまのゲームのドット絵。もう一つは、ふわふわの絵に合わせたやわらかい背景の例。</div>
+</div>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+let mode = 'walk', bg = 'room', IMG = {};
+(async () => {
+  const names = ['walk1', 'walk2', 'joy', 'sit', 'wave'];
+  const arr = await Promise.all(names.map(n => load('kuma/poses2/' + n + '.png')));
+  names.forEach((n, i) => IMG[n] = arr[i]);
+  IMG.room = await load('../assets/room_bg.jpg'); IMG.oven = await load('../assets/oven.png'); IMG.shelf = await load('../assets/g_cafe_shelf.png');
+  requestAnimationFrame(loop);
+})();
+function softBg() {
+  const gr = g.createLinearGradient(0, 0, 0, 1000); gr.addColorStop(0, '#fbe9d2'); gr.addColorStop(1, '#f3d2b0'); g.fillStyle = gr; g.fillRect(0, 0, 1000, 1000);
+  g.fillStyle = '#e8c39a'; g.fillRect(0, 560, 1000, 440);
+  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.18)' : 'rgba(180,120,70,.08)'; g.fillRect(i * 90, 560, 90, 440); }
+  g.fillStyle = '#ffffff55'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(150 + i * 180, 220, 60, 60, 0, 0, 7); g.fill(); }
+  const w = g.createRadialGradient(500, 260, 20, 500, 260, 420); w.addColorStop(0, 'rgba(255,240,200,.7)'); w.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = w; g.fillRect(0, 0, 1000, 1000);
+}
+function shadow(x, y, s) { g.fillStyle = 'rgba(60,35,20,.25)'; g.beginPath(); g.ellipse(x, y, 70 * s, 20 * s, 0, 0, 7); g.fill(); }
+function sprite(im, x, yFoot, h, flip, sx = 1, sy = 1, rot = 0) { const w = h * im.width / im.height; g.save(); g.translate(x, yFoot); g.rotate(rot); g.scale((flip ? -1 : 1) * sx, sy); g.drawImage(im, -w / 2, -h, w, h); g.restore(); }
+function loop(now) {
+  const t = now / 1000;
+  if (bg === 'room') { g.drawImage(IMG.room, 0, 0, 1000, 1000); g.drawImage(IMG.oven, 130, 300, 210, 210 * IMG.oven.height / IMG.oven.width); g.drawImage(IMG.shelf, 640, 300, 200, 200 * IMG.shelf.height / IMG.shelf.width); }
+  else softBg();
+  const H = 330, base = 820;
+  if (mode === 'walk') {
+    const L = 560, p = (t * 0.16) % 2, dir = p < 1 ? 1 : -1, u = p < 1 ? p : 2 - p, x = 220 + u * L;
+    const f = Math.floor(t * 6) % 2, bob = Math.abs(Math.sin(t * Math.PI * 6)) * 10;
+    shadow(x, base, 1 - bob / 60); sprite(f ? IMG.walk1 : IMG.walk2, x, base - bob, H, dir < 0);
+  } else if (mode === 'joy') {
+    const c = (t * 1.4) % 1, jump = Math.sin(c * Math.PI) * 120, land = c < 0.1 ? 1 - c * 3 : (c > 0.92 ? 1 - (1 - c) * 3 : 1);
+    shadow(500, base, 1 - jump / 300); sprite(IMG.joy, 500, base - jump, H, false, 2 - land, land);
+    if (jump > 60) { for (let i = 0; i < 8; i++) { const a = t * 3 + i * 0.8; g.fillStyle = ['#ffd166', '#ff8fa8', '#ffffff', '#9be27a'][i % 4]; g.beginPath(); g.arc(500 + Math.cos(a) * 190, base - 260 - jump + Math.sin(a) * 90, 9, 0, 7); g.fill(); } }
+  } else if (mode === 'sit') {
+    const chew = 1 + Math.sin(t * 9) * 0.012; shadow(500, base, 1.1); sprite(IMG.sit, 500, base, H * 0.95, false, 1 / chew, chew);
+  } else {
+    const sway = Math.sin(t * 5) * 0.05; shadow(500, base, 1); sprite(IMG.wave, 500, base, H, false, 1, 1, sway);
+    g.fillStyle = '#fff8ea'; g.strokeStyle = '#8a5a3a'; g.lineWidth = 5; const bx = 600, by = 440; g.beginPath(); g.roundRect(bx, by, 300, 80, 24); g.fill(); g.stroke();
+    g.fillStyle = '#6a4026'; g.font = 'bold 34px "Hiragino Maru Gothic ProN",sans-serif'; g.fillText('いらっしゃいませ！', bx + 16, by + 52);
+  }
+  requestAnimationFrame(loop);
+}
+</script></body></html>
