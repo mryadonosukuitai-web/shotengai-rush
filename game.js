@@ -41,7 +41,34 @@ const PROJECTS = [
   {id:'tourist', name:'観光案内所', icon:'🗺', cost:60000, text:'観光客が来る。値段をあまり気にしない＋お客15%', lam:1.15},
 ];
 const INVEST = 5000;
-const STAGES = [[0, 'シャッター街', '🏚'], [15, 'ちらほら商店街', '🏪'], [35, 'にぎわい商店街', '🏬'], [60, '人気の商店街', '✨'], [85, '観光名所', '🗼']];
+const STAGES = [[0, 'シャッター街', '🏚'], [15, 'ちらほら商店街', '🏪'], [35, 'にぎわい商店街', '🏬'], [60, '人気の商店街', '✨'], [85, '観光名所', '🗼'], [120, '行列の街', '🎎'], [170, '日本一の商店街', '👑']];
+// ===== 商店街マップ（ChatGPTで描いた土台と建物） =====
+// 位置はすべて元画像（1254px）の座標
+const MAP = {
+  // 区画の中心（左の列：奥→手前、右の列：奥→手前）
+  lots: [[520, 307], [439, 364], [355, 423], [267, 483], [163, 545], [737, 307], [809, 364], [900, 423], [991, 483], [1091, 545]],
+  crop: [60, 1080],
+  entrance: [627, 1010],
+  walk: [[627, 450], [520, 520], [735, 520], [420, 600], [835, 600], [627, 640], [500, 720], [755, 720], [627, 820], [400, 680], [860, 680], [627, 930]],
+  spot: {lantern:[[575, 395], [680, 395], [480, 470], [775, 470], [385, 545], [870, 545]], stage:[627, 590], parking:[415, 845], gate:[627, 1000], tourist:[845, 845], fountain:[627, 760]},
+};
+const PLAYER_LOTS = [5, 0, 6, 1, 7];
+const SHOP_LOOKS = ['b_bakery', 'b_cafe', 'b_ramen', 'b_korean', 'b_wagashi'];
+const FACILITIES = [
+  {id:'veg', name:'八百屋', icon:'🥬', img:'b_veg', cost:15000, text:'材料が安く入る：全店の仕込み代が10%安い'},
+  {id:'book', name:'本屋', icon:'📚', img:'b_book', cost:15000, text:'学生が来るようになる：お客+8%'},
+  {id:'flower', name:'花屋', icon:'💐', img:'b_flower', cost:15000, text:'通りが華やかに：全店の人気が毎日少し上がる'},
+  {id:'bath', name:'銭湯', icon:'♨️', img:'b_bath', cost:22000, text:'お風呂帰りのお客：お客+10%'},
+  {id:'game', name:'ゲームセンター', icon:'🕹', img:'b_game', cost:22000, text:'若者が集まる：お客+12%（でも値段にきびしい）'},
+];
+function stageOf2(v) { let r = STAGES[0], next = STAGES[1]; for (let i = 0; i < STAGES.length; i++) { if (v >= STAGES[i][0]) { r = STAGES[i]; next = STAGES[i + 1] || null; } } return {cur:r, next}; }
+// 保存（ホストのスマホに残る）
+const STREET_KEY = 'shotengai_street_v1';
+function loadStreet() { try { return JSON.parse(localStorage.getItem(STREET_KEY)) || null; } catch (e) { return null; } }
+function saveStreet(st) { try { localStorage.setItem(STREET_KEY, JSON.stringify(st)); } catch (e) {} }
+function newStreet() { return {season:1, rev:0, built:[], fac:{}, history:[]}; }
+
+
 function stageOf(v) { let r = STAGES[0]; for (const x of STAGES) if (v >= x[0]) r = x; return r; }
 const ZUKAN_TOTAL = Object.keys(RECIPES).length;
 const EVENTS = [
@@ -80,7 +107,9 @@ class Host {
     this.phase = 'lobby'; this.day = 0; this.t = 0; this.ev = EVENTS[0]; this.nev = null;
     this.fest = {pool:0, target:0, ready:false, active:false};
     this.totalRev = 0; this.rank = 0; this.zukan = new Set(['start']); this.news = [];
-    this.proj = {i:0, pool:0, by:{}}; this.built = []; this.live = false; this.doneToday = [];
+    if (!this.street) this.street = loadStreet() || newStreet();
+    this.proj = {i:this.street.built.length, pool:0, by:{}}; this.live = false; this.doneToday = [];
+    this.inv = {f:null, pool:0, by:{}};
     this.ready = new Set(); this.gp = null; this.acc = 0; this.sendT = 0;
     for (const s of this.shops) this.initShop(s);
   }
@@ -129,6 +158,7 @@ class Host {
       }
       case 'start': if (from === G.myConn && this.phase === 'lobby' && this.shops.length >= 1) this.startGame(); return;
       case 'again': if (from === G.myConn && this.phase === 'end') this.toLobby(); return;
+      case 'newstreet': if (from === G.myConn && this.phase === 'lobby') { this.street = newStreet(); saveStreet(this.street); this.toLobby(); this.say('🏚 新しい商店街から始める'); } return;
       case 'ready': if (s) { this.ready.add(s.id); this.checkReady(); } return;
       case 'act': if (s && !s.bankrupt && (this.phase === 'day' || this.phase === 'report')) this.act(s, m); return;
     }
@@ -139,7 +169,7 @@ class Host {
     if (humans.length && humans.every(s => this.ready.has(s.id))) this.t = Math.min(this.t, 3);
   }
   curEv() { return this.phase === 'report' ? (this.nev || EVENTS[0]) : this.ev; }
-  unitCost(s) { return Math.round(menu(s.cur).cost * (this.curEv().cost || 1)); }
+  unitCost(s) { return Math.round(menu(s.cur).cost * (this.curEv().cost || 1) * (this.hasFac('veg') ? 0.9 : 1)); }
 
   act(s, m) {
     const d = s.d;
@@ -190,6 +220,23 @@ class Host {
         if (this.proj.pool >= this.proj.cost) this.buildDone(P);
         return;
       }
+      case 'invite': {
+        const F = FACILITIES.find(x => x.id === m.f);
+        if (!F || this.hasFac(F.id)) return this.toast(s, 'そのお店はもう来てる');
+        const lots = this.emptyLots(); if (!lots.length) return this.toast(s, '空き店舗がもうない！');
+        if (this.inv.f && this.inv.f !== F.id) return this.toast(s, `いまは${FACILITIES.find(x => x.id === this.inv.f).name}を呼んでる途中`);
+        if (s.cash < INVEST) return this.toast(s, 'お金が足りない');
+        if (!this.inv.f) { this.inv.f = F.id; this.say(`📣 ${s.shop} が空き店舗に「${F.icon}${F.name}」を呼ぼうと言い出した！`); }
+        s.cash -= INVEST; s.projPaid += INVEST; d.proj += INVEST;
+        this.inv.pool += INVEST; this.inv.by[s.id] = (this.inv.by[s.id] || 0) + INVEST;
+        if (this.inv.pool >= this.facCost(F)) {
+          this.street.fac[lots[0]] = F.id; saveStreet(this.street);
+          this.doneToday.push({id:F.id, by:this.inv.by, fac:true});
+          this.say(`🏪 空き店舗に${F.icon}${F.name}がオープンして完成！ ${F.text}`);
+          this.inv = {f:null, pool:0, by:{}};
+        }
+        return;
+      }
       case 'fest': {
         if (s.cash < FEST_UNIT) return this.toast(s, 'お金が足りない');
         if (this.fest.ready) return this.toast(s, 'もう資金は集まってる！');
@@ -209,20 +256,24 @@ class Host {
     }
   }
 
-  isBuilt(id) { return this.built.includes(id); }
+  get built() { return this.street.built; }
+  isBuilt(id) { return this.street.built.includes(id); }
+  hasFac(id) { return Object.values(this.street.fac).includes(id); }
+  emptyLots() { const out = []; for (let i = 0; i < 10; i++) if (!PLAYER_LOTS.slice(0, this.shops.length).includes(i) && !this.street.fac[i]) out.push(i); return out; }
+  facCost(F) { return Math.round(F.cost * Math.max(0.5, this.shops.length / 5) / 1000) * 1000; }
   buildDone(P) {
-    this.built.push(P.id);
+    this.street.built.push(P.id); saveStreet(this.street);
     const by = Object.entries(this.proj.by).map(([id, v]) => [this.shops.find(x => x.id === +id), v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
     this.doneToday.push({id:P.id, by:this.proj.by});
     this.say(`🏗 ${P.icon}${P.name}が完成！ ${P.text}（いちばん出したのは ${by[0] ? by[0][0].shop : '—'}）`);
     this.proj = {i:this.proj.i + 1, pool:0, by:{}, cost:this.projCost(this.proj.i + 1)};
   }
   projCost(i) { const P = PROJECTS[i]; return P ? Math.round(P.cost * Math.max(0.4, this.shops.length / 5) / 1000) * 1000 : 0; }
-  activity() { return Math.min(100, Math.round(this.totalRev / 8000 + this.built.length * 12)); }
+  activity() { return Math.round((this.street.rev + this.totalRev) / 8000 + this.street.built.length * 12 + Object.keys(this.street.fac).length * 8); }
   startGame() {
-    this.proj = {i:0, pool:0, by:{}, cost:0}; this.built = [];
+    this.proj = {i:this.street.built.length, pool:0, by:{}, cost:0}; this.inv = {f:null, pool:0, by:{}};
     for (const s of this.shops) this.initShop(s);
-    this.proj.cost = this.projCost(0);
+    this.proj.cost = this.projCost(this.proj.i);
     this.day = 0; this.phase = 'report'; this.t = PREP_SEC; this.nev = EVENTS[0]; this.ready = new Set();
     this.fest = {pool:0, target:6000 * Math.max(2, this.shops.length), ready:false, active:false};
     this.say('🏪 開店準備！ まず仕込みを買って、値段を決めよう');
@@ -280,7 +331,7 @@ class Host {
     const live = this.shops.filter(s => !s.bankrupt);
     const ev = this.ev;
     const evLam = (this.isBuilt('arcade') && (ev.lam || 1) < 1) ? 1 : (ev.lam || 1);
-    const projMul = PROJECTS.filter(P => this.isBuilt(P.id)).reduce((m, P) => m * P.lam, 1) * (this.live ? 1.3 : 1);
+    const projMul = PROJECTS.filter(P => this.isBuilt(P.id)).reduce((m, P) => m * P.lam, 1) * (this.live ? 1.3 : 1) * (this.hasFac('book') ? 1.08 : 1) * (this.hasFac('bath') ? 1.1 : 1) * (this.hasFac('game') ? 1.12 : 1);
     const lam = (0.45 + 0.4 * live.length) * evLam * (this.fest.active ? 1.6 : 1) * (1 + 0.15 * this.rank) * projMul;
     this.acc += lam * dt;
     while (this.acc >= 1) { this.acc -= 1; this.customer(live, ev); }
@@ -295,7 +346,7 @@ class Host {
     if (this.day && Math.random() < dt * 0.5) for (const s of this.shops) if (s.bot && s.stock < 4) this.botRestock(s);
   }
   customer(live, ev) {
-    const sens = (0.6 + Math.random()) * (ev.sens || 1) * (this.isBuilt('tourist') ? 0.75 : 1), qw = ev.qw || 1;
+    const sens = (0.6 + Math.random()) * (ev.sens || 1) * (this.isBuilt('tourist') ? 0.75 : 1) * (this.hasFac('game') ? 1.1 : 1), qw = ev.qw || 1;
     let sum = Math.exp(0.3); const opts = [];
     for (const s of live) {
       const mi = menu(s.cur);
@@ -382,6 +433,7 @@ class Host {
       s.cands = genCands();
     }
     if (this.fest.active) this.fest.active = false;
+    if (this.hasFac('flower')) for (const s of this.shops) s.rep = clamp(s.rep + 0.02, 0, 1);
     this.nev = this.day + 1 > DAYS ? null : pickEvent();
     this.phase = 'report'; this.t = REPORT_SEC; this.ready = new Set();
     for (const s of this.shops) if (s.bot) this.botPlan(s);
@@ -405,7 +457,7 @@ class Host {
       if (mine > avgP * 1.25 && h.sold < 8) tips.push({k:'価格と需要', t:'値段が高めで、お客がライバルに流れた。値上げすると1個のもうけは増えるけど、売れる数は減る。'});
     }
     for (const D of this.doneToday) {
-      const P = PROJECTS.find(x => x.id === D.id);
+      const P = D.fac ? FACILITIES.find(x => x.id === D.id) : PROJECTS.find(x => x.id === D.id);
       if (!D.by[s.id]) tips.push({k:'ただ乗り（公共財）', t:`${P.name}はほかのお店のお金で完成した。あなたは出してないけど、お客がふえる恩恵は受けられる。全員がそうすると、何も建たない。`});
       else tips.push({k:'共同投資', t:`${P.name}にあなたが出したのは${yen(D.by[s.id])}。1店では払えない金額でも、みんなで出せば建てられる。これからは毎日、全員のお客がふえる。`});
     }
@@ -431,7 +483,8 @@ class Host {
     for (const s of live) s.style = styleOf(s, live);
     this.awards = awards;
     const stg = stageOf(this.activity());
-    this.teamResult = {stage:stg, act:this.activity(), built:this.built.slice()};
+    this.teamResult = {stage:stg, act:this.activity(), built:this.street.built.slice(), season:this.street.season, fac:Object.values(this.street.fac)};
+    this.street.rev += this.totalRev; this.street.history.push({season:this.street.season, act:this.activity(), stage:stg[1]}); this.street.season++; saveStreet(this.street);
     this.say(`🎊 8日間おつかれさま！ 商店街は「${stg[1]}」になった`);
   }
   botPlan(s) {
@@ -456,13 +509,15 @@ class Host {
     if (Math.random() < 0.3 && s.cash > 10000) this.act(s, {a:'ad'});
     if (Math.random() < 0.3 && s.cash > 12000 && !this.fest.ready) this.act(s, {a:'fest'});
     if (Math.random() < 0.6 && s.cash > 12000) this.act(s, {a:'invest'});
+    if (Math.random() < 0.35 && s.cash > 15000) { const F = FACILITIES.find(x => x.id === this.inv.f) || pick(FACILITIES.filter(x => !this.hasFac(x.id))); if (F) this.act(s, {a:'invite', f:F.id}); }
     if (Math.random() < 0.3 && s.cash > 25000) this.act(s, {a:'invest'});
   }
   botRestock(s) { if (s.cash > 4000) this.act(s, {a:'buy', n:10}); }
   snapshot() {
     return {
       t:'s', ph:this.phase, day:this.day, tl:Math.max(0, Math.ceil(this.t)), tmax:this.phase === 'day' ? DAY_SEC : (this.day === 0 ? PREP_SEC : REPORT_SEC),
-      proj:this.proj, built:this.built, act:this.activity(), live:this.live, team:this.teamResult || null,
+      proj:this.proj, built:this.street.built, act:this.activity(), inv:this.inv, invCost:this.inv.f ? this.facCost(FACILITIES.find(x => x.id === this.inv.f)) : 0, empty:this.emptyLots().length,
+      street:{season:this.street.season, built:this.street.built, fac:this.street.fac, saved:this.street.rev > 0 || this.street.built.length > 0}, live:this.live, team:this.teamResult || null,
       ev:this.ev, nev:this.nev, fest:this.fest, rank:this.rank, totalRev:Math.round(this.totalRev), zukan:[...this.zukan],
       gp:this.gp, awards:this.awards || null, ready:[...this.ready], news:this.news,
       shops:this.shops.map(s => ({id:s.id, name:s.name, shop:s.shop, color:s.color, bot:s.bot, online:s.online,
@@ -498,7 +553,7 @@ function styleOf(s, all) {
 }
 
 // ===== 通信 =====
-const G = {isHost:false, host:null, peer:null, conns:new Map(), hostConn:null, myConn:null, myShop:null, code:'', st:null, started:false, key:'', name:'', shop:'', color:COLORS[0], rejoinT:null};
+const G = {view:'map', isHost:false, host:null, peer:null, conns:new Map(), hostConn:null, myConn:null, myShop:null, code:'', st:null, started:false, key:'', name:'', shop:'', color:COLORS[0], rejoinT:null};
 function send(id, msg) {
   if (!id) return;
   if (id === G.myConn) { onMsg(msg); return; }
@@ -603,6 +658,8 @@ function onState(st) {
   else {
     show('game');
     animDiff(prev, st);
+    if (typeof mapAnim === 'function') mapAnim(prev, st);
+    renderViewBar();
     renderGame();
     const tag = st.ph + ':' + st.day;
     if ((st.ph === 'report' || st.ph === 'end') && sheetSeen !== tag) { sheetSeen = tag; openSheet(st.ph === 'end' ? 'end' : 'report'); }
@@ -616,6 +673,11 @@ function onState(st) {
   }
   lastPh = st.ph; lastDay = st.day;
 }
+function renderViewBar() {
+  const v = G.view || 'map';
+  setHTML($('#viewbar'), `<button class="vb ${v === 'map' ? 'on' : ''}" data-v="map">🏘 商店街</button><button class="vb ${v === 'shop' ? 'on' : ''}" data-v="shop">🏪 自分の店</button>`);
+}
+function setView(v) { G.view = v; renderViewBar(); resize(); }
 function me() { return G.st && G.st.shops.find(s => s.id === G.myShop); }
 
 // ===== 画面 =====
@@ -649,6 +711,8 @@ function renderWait() {
   $('#wCode').textContent = G.code;
   setHTML($('#wCount'), `${st.shops.length}/${MAX_SHOPS}`);
   setHTML($('#wList'), st.shops.map(s => `<div><span><span class="chip" style="background:${s.color}"></span>${esc(s.shop)} <span style="opacity:.6;font-size:12px">${esc(s.name)}</span></span>${s.bot && G.isHost ? `<span onclick="toHost({t:'kick',id:${s.id}})">✕</span>` : (s.online ? '' : '<span style="opacity:.5">切断</span>')}</div>`).join(''));
+  const sg = stageOf2(st.act || 0);
+  setHTML($('#wStreet'), st.street ? (st.street.saved ? `この商店街：<b>第${st.street.season}期</b>・${sg.cur[2]} ${sg.cur[1]}（活性度${st.act}）<br>前回の続きから遊ぶ。${G.isHost ? '<span style="text-decoration:underline" onclick="if(confirm(\'商店街をリセットして、シャッター街から始める？\'))toHost({t:\'newstreet\'})">新しい商店街にする</span>' : ''}` : '新しい商店街（シャッター街）から始まる') : '');
   $('#hostCtl').style.display = G.isHost ? 'block' : 'none';
   $('#wWait').style.display = G.isHost ? 'none' : 'block';
   $('#bBot').disabled = st.shops.length >= MAX_SHOPS;
@@ -712,12 +776,20 @@ function panelHTML(tab, s, st) {
       <div style="margin-top:12px">📒 決算（毎日の成績）</div>${bookTable(s)}`;
     case 'rival': {
       const rk = [...st.shops].sort((a, b) => assets(b) - assets(a));
-      const stg = stageOf(st.act);
+      const sg = stageOf2(st.act), stg = sg.cur;
+      const pct = sg.next ? Math.round((st.act - stg[0]) / (sg.next[0] - stg[0]) * 100) : 100;
       const P = PROJECTS[st.proj.i];
       const byList = P ? Object.entries(st.proj.by).map(([id, v]) => [st.shops.find(x => x.id === +id), v]).filter(x => x[0]).sort((a, b) => b[1] - a[1]) : [];
-      return `<div class="win" style="margin:0 0 10px"><div class="ttl">${stg[2]} 商店街の活性度<span>${st.act}%</span></div><div class="bd">
-          <div class="prog"><i style="width:${st.act}%"></i></div>
-          <div class="note">いま：<b>${stg[1]}</b>${STAGES.find(x => x[0] > st.act) ? `　次は「${STAGES.find(x => x[0] > st.act)[1]}」（${STAGES.find(x => x[0] > st.act)[0]}%）` : '　最高ランク！'}<br>みんなの売上と、建てたプロジェクトで上がる。8日後の活性度が<b>チーム全員の結果</b>。</div></div></div>
+      const F = st.inv.f ? FACILITIES.find(x => x.id === st.inv.f) : null;
+      const invBy = Object.entries(st.inv.by).map(([id, v]) => [st.shops.find(x => x.id === +id), v]).filter(x => x[0]);
+      const facWin = st.empty ? `<div class="win" style="margin:0 0 10px"><div class="ttl">🏪 空き店舗にお店を呼ぶ<span>空き ${st.empty}軒</span></div><div class="bd">
+          ${F ? `<div class="note">いま呼んでる：<b>${F.icon}${F.name}</b>　${F.text}</div><div class="prog"><i style="width:${Math.min(100, st.inv.pool / st.invCost * 100)}%"></i></div><div class="note">${yen(st.inv.pool)} / ${yen(st.invCost)}　${invBy.map(([x, v]) => `<span class="chip" style="background:${x.color}"></span>${esc(x.shop)} ${yen(v)}`).join('　')}</div><button class="pbtn go" data-a="invite" data-f="${F.id}">🏪 ${yen(INVEST)} 出す</button>`
+            : `<div class="note">シャッターの空き店舗に、新しいお店を呼べる。来たお店で商店街が変わる。</div>` + FACILITIES.filter(x => !Object.values(st.street.fac).includes(x.id)).map(x => `<div class="mcard" data-a="invite" data-f="${x.id}"><div class="e">${x.icon}</div><div class="r"><b>${x.name}</b>　${yen(x.cost)}〜<br>${x.text}</div></div>`).join('')}
+        </div></div>` : '';
+      return `<div class="win" style="margin:0 0 10px"><div class="ttl">${stg[2]} ${stg[1]}<span>第${st.street.season}期・活性度 ${st.act}</span></div><div class="bd">
+          <div class="prog"><i style="width:${pct}%"></i></div>
+          <div class="note">${sg.next ? `次は「${sg.next[2]} ${sg.next[1]}」（活性度${sg.next[0]}）` : '最高ランク！'}<br>売上・プロジェクト・呼んだお店で上がる。<b>商店街は保存されて、次に遊ぶときも続きから</b>。</div></div></div>
+        ${facWin}
         ${P ? `<div class="win" style="margin:0 0 10px"><div class="ttl">🏗 いまのプロジェクト：${P.icon}${P.name}</div><div class="bd">
           <div class="note">${P.text}</div>
           <div class="prog"><i style="width:${Math.min(100, st.proj.pool / (st.proj.cost || P.cost) * 100)}%"></i></div>
@@ -740,13 +812,21 @@ function bookTable(s) {
     `<tr><td>手元の現金</td>${hs.map(h => `<td>${yen(h.cash)}</td>`).join('')}</tr></table>
     <div class="note" style="margin-top:6px">※改装・開発の代金は「投資」なので利益には入らない（でも現金は減る）</div>`;
 }
+$('#viewbar').addEventListener('click', e => { const b = e.target.closest('.vb'); if (b) setView(b.dataset.v); });
+$('#room').addEventListener('click', e => {
+  if (G.view !== 'map' || !G.st) return;
+  const r = $('#room').getBoundingClientRect(); const x = (e.clientX - r.left) / SC, y = (e.clientY - r.top) / SC;
+  const i = G.st.shops.findIndex(s => s.id === G.myShop); if (i < 0) return;
+  const [lx, ly] = mp(MAP.lots[PLAYER_LOTS[i]]);
+  if (Math.abs(x - lx) < 22 && y > ly - 50 && y < ly + 12) setView('shop');
+});
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tb'); if (!t) return; curTab = t.dataset.t; renderGame(); });
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-a],[data-k]'); if (!b) return;
   if (navigator.vibrate) navigator.vibrate(8);
   if (b.dataset.k) { toHost({t:'act', a:'menu', k:b.dataset.k}); return; }
   const a = b.dataset.a;
-  const map = {buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, ad:{a:'ad'}, reno:{a:'reno'}, fest:{a:'fest'}, invest:{a:'invest'}, loan:{a:'loan'}, repay:{a:'repay'},
+  const map = {buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, ad:{a:'ad'}, reno:{a:'reno'}, fest:{a:'fest'}, invest:{a:'invest'}, invite:{a:'invite', f:b.dataset.f}, loan:{a:'loan'}, repay:{a:'repay'},
     hire:{a:'hire', i:+b.dataset.i}, fire:{a:'fire', i:+b.dataset.i}};
   if (a === 'dev') { openSheet('dev'); return; }
   if (!map[a]) return;
@@ -794,8 +874,8 @@ function renderSheet() {
         <div class="note" style="margin-top:6px">お客${h.cust}人のうち、品切れ${h.lostStock}人・行列で帰った${h.lostQueue}人</div>`);
       if (s.tips.length) html += W('📘 今日の学び', s.tips.map(t => `<div class="tip"><div class="k">${esc(t.k)}</div>${esc(t.t)}</div>`).join(''));
       if (st.gp) html += W('🏆 グルメグランプリ', st.gp.map((r, i) => `<div style="margin-top:6px">${['🥇', '🥈', '🥉'][i] || '　'} ${esc(r.shop)}「${esc(r.menu)}」${r.score}点${r.prize ? `　+${yen(r.prize)}` : ''}</div>`).join(''));
-      { const stg = stageOf(st.act); const P = PROJECTS[st.proj.i];
-        html += W(`${stg[2]} 商店街：${stg[1]}（活性度${st.act}%）`, `<div class="prog"><i style="width:${st.act}%"></i></div>${P ? `<div class="note">いまのプロジェクト：${P.icon}${P.name} ${yen(st.proj.pool)} / ${yen(st.proj.cost || P.cost)}（「商店街」タブで出資できる）</div>` : ''}`); }
+      { const sg = stageOf2(st.act), stg = sg.cur; const P = PROJECTS[st.proj.i]; const pct = sg.next ? Math.round((st.act - stg[0]) / (sg.next[0] - stg[0]) * 100) : 100;
+        html += W(`${stg[2]} 商店街：${stg[1]}（活性度${st.act}）`, `<div class="prog"><i style="width:${pct}%"></i></div>${P ? `<div class="note">いまのプロジェクト：${P.icon}${P.name} ${yen(st.proj.pool)} / ${yen(st.proj.cost || P.cost)}（「商店街」タブで出資できる）</div>` : ''}`); }
       html += W('📈 いまの順位', rk.map((x, i) => `<div style="margin-top:4px">${i + 1}. <span class="chip" style="background:${x.color}"></span>${esc(x.shop)}　${yen(assets(x))}${x.bankrupt ? ' 💸' : ''}</div>`).join(''));
     }
     if (st.nev) html += W(`🔮 あしたの予報：${esc(st.nev.name)}`, `<div class="note">${esc(st.nev.text)}</div>${GP_DAYS.includes(st.day + 1) ? '<div class="note" style="color:#f08a3c">🏆 あしたはグルメグランプリ！</div>' : ''}`);
@@ -809,7 +889,7 @@ function renderSheet() {
     const terms = collectTerms();
     const tm = st.team;
     out(`<div class="logo"><div class="t">授賞式</div></div>` +
-      (tm ? W('🏘 チームの結果', `<div style="text-align:center;font-size:40px">${tm.stage[2]}</div><div style="text-align:center;font-size:20px">商店街は「${esc(tm.stage[1])}」になった！</div><div class="note" style="text-align:center">活性度 ${tm.act}%・建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}</div>`) : '') +
+      (tm ? W('🏘 チームの結果', `<div style="text-align:center;font-size:40px">${tm.stage[2]}</div><div style="text-align:center;font-size:20px">商店街は「${esc(tm.stage[1])}」になった！</div><div class="note" style="text-align:center">第${tm.season}期・活性度 ${tm.act}<br>建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}　来たお店 ${(tm.fac || []).map(id => FACILITIES.find(x => x.id === id).icon).join('') || 'なし'}<br>商店街は保存された。次は第${tm.season + 1}期から続き！</div>`) : '') +
       (st.awards || []).map(([a, b, c]) => W(a, `<div style="font-size:20px">${esc(b)}</div><div class="note">${esc(c)}</div>`)).join('') +
       W('最終順位', rk.map((x, i) => `<div style="margin-top:8px">${i + 1}. <span class="chip" style="background:${x.color}"></span>${esc(x.shop)}（${esc(x.name)}）　${yen(assets(x))}<div class="note">${x.style ? esc(x.style[0]) + '：' + esc(x.style[1]) : ''}</div></div>`).join('')) +
       W('📘 この試合で出てきた経営のことば', `<div class="note">${terms.map(esc).join('・') || 'なし'}</div>`) +
@@ -838,7 +918,7 @@ function resize() {
   CW = cv.clientWidth || Math.min(innerWidth, 480);
   SC = 2;
   LW = Math.ceil(CW / SC);
-  if (typeof ART !== 'undefined' && ART.ready) LH = Math.ceil(1200 * LW / 1254);
+  if (typeof ART !== 'undefined' && ART.ready) LH = (G.view === 'map' && ART.img.map_base) ? mapLH() : Math.ceil(1200 * LW / 1254);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
   cv.style.height = LH * SC + 'px';
@@ -1206,13 +1286,15 @@ function drawOverlays(dt, s, st, open, pc, door, soldAt, priceAt) {
 // ===== ChatGPTで描いた素材を使う描画 =====
 const ART = {ready:false, img:{}};
 (function loadArt() {
-  const names = ['room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
+  const names = ['map_base.jpg', 'b_shut1.png', 'b_shut2.png', 'b_bakery.png', 'b_cafe.png', 'b_ramen.png', 'b_korean.png', 'b_wagashi.png', 'b_veg.png', 'b_book.png', 'b_bath.png', 'b_game.png', 'b_flower.png',
+    'p_lantern.png', 'p_stage.png', 'p_parking.png', 'p_gate.png', 'p_tourist.png', 'p_fountain.png', 'room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
     'c1.png', 'c2.png', 'c3.png', 'c4.png', 'c5.png', 'c6.png', 'c7.png', 'c8.png', 's1.png', 's2.png', 's3.png', 's4.png'];
   let left = names.length;
   for (const n of names) {
     const im = new Image();
-    im.onload = () => { if (--left === 0) { ART.ready = true; staffAgents = []; agents = []; resize(); } };
-    im.onerror = () => { left = -999; };
+    const done = ok => { if (!ok) delete ART.img[n.split('.')[0]]; if (--left === 0) { ART.ready = true; staffAgents = []; agents = []; resize(); } };
+    im.onload = () => done(true);
+    im.onerror = () => done(false);
     im.src = 'assets/' + n;
     ART.img[n.split('.')[0]] = im;
   }
@@ -1314,11 +1396,119 @@ function artPerson(a, scale) {
   } else drawImg(name, x, y - h - bob, w, a.flip);
 }
 
+// マップの描画
+let mapWalkers = [], mapLast = null;
+const mapSeen = new Map();
+function mapK() { return LW / 1254; }
+function mp(p) { const k = mapK(); return [p[0] * k, (p[1] - MAP.crop[0]) * k]; }
+function mapLH() { return Math.ceil((MAP.crop[1] - MAP.crop[0]) * LW / 1254); }
+function lotImg(i, st) {
+  const pi = PLAYER_LOTS.indexOf(i);
+  if (pi >= 0 && st.shops[pi]) return {img:SHOP_LOOKS[pi % SHOP_LOOKS.length], shop:st.shops[pi]};
+  const f = st.street.fac[i];
+  if (f) { const F = FACILITIES.find(x => x.id === f); return {img:F.img, fac:F}; }
+  return {img:i % 2 ? 'b_shut2' : 'b_shut1'};
+}
+function lotDoor(i) { const [x, y] = MAP.lots[i]; return i < 5 ? [x + 55, y + 55] : [x - 55, y + 55]; }
+function mapAnim(prev, st) {
+  if (!prev || st.ph !== 'day') return;
+  st.shops.forEach((s, pi) => {
+    const p = prev.shops.find(x => x.id === s.id); if (!p) return;
+    const n = Math.min(2, s.d.cust - p.d.cust);
+    const cap = 4 + Math.floor((st.act || 0) / 8);
+    for (let k = 0; k < n; k++) if (mapWalkers.filter(a => a.st === 'shop').length < cap) {
+      const a = {x:MAP.entrance[0] + (Math.random() - 0.5) * 60, y:MAP.entrance[1], img:'c' + rnd(1, 8), path:[pick(MAP.walk), lotDoor(PLAYER_LOTS[pi])], st:'shop', seed:Math.random() * 10};
+      mapWalkers.push(a);
+    }
+  });
+}
+function mapCrowd(st) {
+  const want = Math.min(26, 1 + Math.floor((st.act || 0) / 6));
+  let wanderers = mapWalkers.filter(a => a.st === 'wander').length;
+  while (wanderers < want) { const p = pick(MAP.walk); mapWalkers.push({x:p[0], y:p[1], img:'c' + rnd(1, 8), path:[pick(MAP.walk)], st:'wander', seed:Math.random() * 10, tour:(st.street.built.includes('tourist') && Math.random() < 0.35)}); wanderers++; }
+}
+function drawMap(dt) {
+  const st = G.st, s = me(); if (!s || !ART.ready || !ART.img.map_base) return;
+  animTime += dt;
+  const k = mapK();
+  const open = st.ph === 'day';
+  ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#d3dabd'; ctx.fillRect(0, 0, LW, LH);
+  ctx.drawImage(ART.img.map_base, 0, MAP.crop[0], 1254, MAP.crop[1] - MAP.crop[0], 0, 0, 1254 * k, (MAP.crop[1] - MAP.crop[0]) * k);
+  const items = [], labels = [];
+  const B = st.street.built;
+  // 広場のもの
+  const put = (name, p, w, lift = 0) => { const im = ART.img[name]; if (!im) return; const [x, y] = mp(p); const W = w * k, H = W * im.naturalHeight / im.naturalWidth; items.push({y:p[1], f:() => ctx.drawImage(im, x - W / 2, y - H - lift * k, W, H)}); };
+  if (B.includes('lantern')) for (const p of MAP.spot.lantern) put('p_lantern', p, 70);
+  if (B.includes('stage')) put('p_stage', MAP.spot.stage, 230);
+  if (B.includes('parking')) put('p_parking', MAP.spot.parking, 210);
+  if (B.includes('arcade')) put('p_gate', MAP.spot.gate, 260);
+  if (B.includes('tourist')) put('p_tourist', MAP.spot.tourist, 150);
+  if ((st.act || 0) >= 60) put('p_fountain', MAP.spot.fountain, 150);
+  // 建物
+  for (let i = 0; i < 10; i++) {
+    const L = lotImg(i, st); const im = ART.img[L.img]; if (!im) continue;
+    const [cx, cy] = MAP.lots[i];
+    const W = 190 * k, H = W * im.naturalHeight / im.naturalWidth;
+    const [x, y] = mp([cx, cy + 62]);
+    items.push({y:cy + 62, f:() => {
+      if (i < 5) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -W / 2, y - H, W, H); ctx.restore(); }
+      else ctx.drawImage(im, x - W / 2, y - H, W, H);
+      if (L.shop) labels.push(() => {
+        const mine = L.shop.id === G.myShop;
+        ctx.font = `5px "DotGothic16",sans-serif`; ctx.textAlign = 'center';
+        const t = L.shop.shop; const tw = ctx.measureText(t).width + 5;
+        const ty = y + 2;
+        ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - tw / 2 - 0.7, ty - 5.7, tw + 1.4, 7.4);
+        ctx.fillStyle = mine ? '#ffd96b' : '#fff8e8'; ctx.fillRect(x - tw / 2, ty - 5, tw, 6);
+        ctx.fillStyle = L.shop.color; ctx.fillRect(x - tw / 2, ty - 5, 1.6, 6);
+        ctx.fillStyle = '#4a2f1b'; ctx.fillText(t, x + 0.6, ty - 0.6);
+        if (mine) { ctx.fillStyle = '#e05a4f'; ctx.fillText('▼', x, ty - 7); }
+      });
+    }});
+  }
+  // 人
+  mapCrowd(st);
+  for (const a of mapWalkers) {
+    const tg = a.path[0];
+    a.walk = false;
+    if (tg) {
+      const dx = tg[0] - a.x, dy = tg[1] - a.y, d = Math.hypot(dx, dy), sp = 70 * dt;
+      if (d <= sp) { a.x = tg[0]; a.y = tg[1]; a.path.shift(); }
+      else { a.flip = dx > 0; a.x += dx / d * sp; a.y += dy / d * sp; a.walk = true; }
+    } else if (a.st === 'wander') { if (Math.random() < dt * 0.6) a.path.push(pick(MAP.walk)); }
+    else a.gone = true;
+    const im = ART.img[a.img]; if (!im) continue;
+    items.push({y:a.y, f:() => {
+      const [x, y] = mp([a.x, a.y]); const h = 64 * k, w = h * im.naturalWidth / im.naturalHeight;
+      const bob = a.walk ? (Math.floor(animTime * 8 + a.seed) % 2) * 0.6 : 0;
+      ctx.fillStyle = 'rgba(60,30,10,.22)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.3, w * 0.09, 0, 0, 7); ctx.fill();
+      if (a.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, y - h - bob, w, h); ctx.restore(); }
+      else ctx.drawImage(im, x - w / 2, y - h - bob, w, h);
+      if (a.tour) { ctx.font = '5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('📷', x + w * 0.4, y - h * 0.6); }
+    }});
+  }
+  mapWalkers = mapWalkers.filter(a => !a.gone);
+  items.sort((a, b) => a.y - b.y).forEach(t => t.f());
+  labels.forEach(f => f());
+  // 夜
+  if (!open) { ctx.fillStyle = 'rgba(40,30,80,.32)'; ctx.fillRect(0, 0, LW, LH); }
+  // 見出し
+  const sg = stageOf2(st.act || 0);
+  ctx.font = `7px "DotGothic16",sans-serif`; ctx.textAlign = 'center';
+  const head = `${sg.cur[2]} ${sg.cur[1]}　第${st.street.season}期`;
+  const hw = ctx.measureText(head).width + 12, hy = LH - 16;
+  ctx.fillStyle = '#6b4226'; ctx.fillRect(4, hy, hw + 2, 13); ctx.fillStyle = '#ffd96b'; ctx.fillRect(5, hy + 1, hw, 11);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#4a2f1b'; ctx.fillText(head, 11, hy + 10); ctx.textAlign = 'center';
+  if (st.live && open) { ctx.font = `6px "DotGothic16",sans-serif`; ctx.fillStyle = '#e05a4f'; const [x, y] = mp(MAP.spot.stage); ctx.fillText('♪ LIVE ♪', x, y - 38 * k / 0.15 * 0.15 - 20); }
+}
+
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { agents = agents.filter(x => x.st === 'eat').slice(0, 4); bubbles = []; pops = []; seatTaken = new Set(agents.map(x => x.seat && x.seat.join()).filter(Boolean)); } });
 let lastT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
-  try { if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) drawRoom(dt); } catch (e) { console.error(e); }
+  try { if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) { if (G.view === 'map' && ART.ready && ART.img.map_base) drawMap(dt); else drawRoom(dt); } } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
 

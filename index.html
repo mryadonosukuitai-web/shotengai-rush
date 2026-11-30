@@ -67,6 +67,9 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 #cookSteps span{opacity:.3;text-align:center;font-size:9px;line-height:1.2}
 #cookSteps span b{display:block;font-weight:normal;height:24px}
 #cookSteps span.on{opacity:1}
+#viewbar{display:flex;gap:6px;padding:6px 8px;background:var(--cream);border-bottom:3px solid var(--brown)}
+.vb{flex:1;font-family:inherit;font-size:13px;padding:6px 0;border:2px solid var(--brown);border-radius:8px;background:var(--cream2);color:var(--ink)}
+.vb.on{background:var(--orange);color:#fff;text-shadow:1px 1px 0 var(--brown)}
 /* タブとパネル */
 #tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px 8px 0}
 .tb{background:var(--cream2);border:2px solid var(--brown);border-radius:8px 8px 0 0;text-align:center;padding:5px 0 3px;font-size:11px;line-height:1.3;white-space:nowrap;letter-spacing:-.04em}
@@ -141,6 +144,7 @@ tr.sum td{border-top:2px solid var(--brown)}
     <div class="logo"><div class="t">待合室</div></div>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">📨 友だちを招待（LINEなど）</button></div></div>
+    <div class="win"><div class="ttl">🏘 商店街</div><div class="bd note" id="wStreet"></div></div>
     <div class="win"><div class="ttl">参加しているお店<span id="wCount"></span></div><div class="bd plist" id="wList"></div></div>
     <div id="hostCtl" style="padding:0 10px">
       <button class="pbtn sub" id="bBot">🤖 CPUのお店を足す</button>
@@ -156,7 +160,7 @@ tr.sum td{border-top:2px solid var(--brown)}
       <div id="hudRow2"><span>人気</span><div class="bar" id="repbar"><i></i></div><span id="rankl"></span></div>
       <div id="evline"></div>
     </div>
-    <div id="roomWrap"><canvas id="room"></canvas><div id="cook"><div class="cw"><div class="ttl">🧁 仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
+    <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><div id="cook"><div class="cw"><div class="ttl">🧁 仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
     <div id="msgbar"></div>
     <div id="tabs"></div>
     <div id="panel"></div>
@@ -167,6 +171,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=15"></script>
+<script src="game.js?v=17"></script>
 </body>
 </html>
