@@ -525,7 +525,7 @@ class Host {
     this.day = 0; this.phase = 'report'; this.t = PREP_SEC; this.nev = EVENTS[0]; this.ready = new Set();
     this.fest = {pool:0, target:6000 * Math.max(2, this.shops.length), ready:false, active:false};
     this.say('開店準備するぜー！ まず仕込みを買って、値段を決めるべー！');
-    for (const s of this.shops) if (s.bot) this.botPlan(s);
+    for (const s of this.shops) if (s.bot) this.botPlan(s); else if (this.away(s)) this.awayPlan(s);
   }
   startDay() {
     this.day++; this.ev = this.nev || EVENTS[0]; this.nev = null;
@@ -555,13 +555,13 @@ class Host {
     }
     if (this.day === DAYS) { this.say('最終日・大勝負デー！ブッチギレ〜〜〜！！！ お客1.5倍・グランプリ賞金3倍。逆転いけるぜー！'); this.addEv('最終日・大勝負デー！'); }
     else if (GP_DAYS.includes(this.day)) this.say('今日はグルメグランプリ！ 閉店後に審査があるぜー！');
-    for (const s of this.shops) if (s.bot) this.botPlan(s);
+    for (const s of this.shops) if (s.bot) this.botPlan(s); else if (this.away(s)) this.awayPlan(s);
   }
 
   tick(dt) {
     if (this.phase === 'day') {
       this.simulate(dt);
-      for (const x of this.shops) if (!x.bankrupt) { x.rushG = Math.min(1, (x.rushG || 0) + dt / (this.day === DAYS ? 4 : 8)); if (x.bot && x.rushG >= 1 && x.queue >= 3 && Math.random() < 0.3) this.act(x, {a:'rush'}); }
+      for (const x of this.shops) if (!x.bankrupt) { x.rushG = Math.min(1, (x.rushG || 0) + dt / (this.day === DAYS ? 4 : 8)); if ((x.bot || this.away(x)) && x.rushG >= 1 && x.queue >= 3 && Math.random() < 0.3) this.act(x, {a:'rush'}); }
       if (this.town && !this.town.boost && this.t > 20) { const tot = this.shops.reduce((a, x) => a + (x.bankrupt ? 0 : x.d.rev), 0); if (tot >= this.town.target * 0.8) { this.town.boost = true; this.town.target = Math.round(this.town.target * 1.15 / 1000) * 1000; this.say(`${this.town.name}がブッチギレた！ 目標が${yen(this.town.target)}に上がった。追いこむべー！`); bcast({t:'poke', icon:'', k:'duel', from:this.town.name, fromId:-1, text:`${this.town.name}が本気を出した！ 目標${yen(this.town.target)}`}); } }
       if (this.town && this.t < DAY_SEC - 8) for (const b of this.shops) if (b.bot && !b.bankrupt && b.cheerDay !== this.day && Math.random() < dt / 15) { const lv = this.shops.filter(x => !x.bankrupt && x.id !== b.id).sort((a, c) => a.d.rev - c.d.rev)[0]; if (lv) this.act(b, {a:'cheer', to:lv.id}); }
       if (this.day >= 2) for (const s of this.shops) { if (s.bot || s.bankrupt || s.choiceDay === this.day) continue; if (this.t < DAY_SEC - 12 && Math.random() < dt / 20) { s.choiceDay = this.day; const k = pick(['group', 'sale', 'regular']); const Q = {group:['団体客12人から予約！ 受ける？', '受ける', 'ことわる'], sale:[`業者の特売：仕込み30個が4割引（${yen(Math.round(this.unitCost(s) * 18))}）。買う？`, '買う', '見送る'], regular:['常連さんが「もうちょっと安くならない？」。値段を1割下げる？', '下げる', 'ことわる']}[k]; s.choice = {k}; send(s.conn, {t:'choice', k, q:Q[0], a:Q[1], b:Q[2]}); } }
@@ -612,7 +612,7 @@ class Host {
         while (s.servP >= 1 && s.queue > 0) { s.servP -= 1; s.queue--; this.sell(s); }
       } else s.servP = 0;
     }
-    if (this.day && Math.random() < dt * 0.5) for (const s of this.shops) if (s.bot && (s.stock < 4 || (this.order && !this.order.done))) this.botRestock(s);
+    if (this.day && Math.random() < dt * 0.5) for (const s of this.shops) if ((s.bot || this.away(s)) && (s.stock < 4 || (this.order && !this.order.done))) this.botRestock(s);
   }
   customer(live, ev) {
     const sens = (0.6 + Math.random()) * (ev.sens || 1) * (this.isBuilt('tourist') ? 0.75 : 1) * (this.hasFac('game') ? 1.1 : 1), qw = ev.qw || 1;
@@ -727,7 +727,7 @@ class Host {
       for (const x of live) if (x.d.lostStock >= 8) this.addEv(`${x.shop}が品切れで${x.d.lostStock}人を逃した…客がブッチギレてる`);
       for (const x of live) if (x.d.lostQueue >= 12) this.addEv(`${x.shop}の行列が長すぎて${x.d.lostQueue}人が帰った…仮眠しに帰った`); }
     this.phase = 'report'; this.t = REPORT_SEC; this.ready = new Set();
-    for (const s of this.shops) if (s.bot) this.botPlan(s);
+    for (const s of this.shops) if (s.bot) this.botPlan(s); else if (this.away(s)) this.awayPlan(s);
   }
   makeTips(s, prevCash) {
     const h = s.hist[s.hist.length - 1], d = s.d, mi = menu(s.cur);
@@ -802,6 +802,14 @@ class Host {
       const got = awards.filter(a => a[1] === s.shop).map(a => a[0]);
       send(s.conn, {t:'result', rank:i + 1, n:ranking.length, menus:s.menus, reno:s.reno, decor:s.decor, combos:s.combos, titles:got, stage:stg[1], assets:score(s)});
     });
+  }
+  away(s) { return !s.bot && !s.online && !s.bankrupt; }
+  // いない人の店：CPUが仕込みと値段だけ回す（おまかせ営業）
+  awayPlan(s) {
+    const h = s.hist[s.hist.length - 1];
+    let need = (h ? Math.ceil(h.sold + h.lostStock) : 15) - s.stock;
+    while (need > 0 && s.cash > 8000) { this.act(s, {a:'buy', n:need >= 25 ? 30 : 10}); need -= need >= 25 ? 30 : 10; }
+    if (h) { if (h.lostStock + h.lostQueue > 6) this.act(s, {a:'price', d:1}); else if (h.sold < 10 && s.price > menu(s.cur).ref * 0.8) this.act(s, {a:'price', d:-1}); }
   }
   botPlan(s) {
     if (s.bankrupt) return;
@@ -911,10 +919,13 @@ function lmsg(t) { $('#lmsg').textContent = t; }
 
 // ===== 試合の途中保存（ホストが閉じても続きから） =====
 const GAME_KEY = 'shotengai_game_v1';
+const hostId = (code, ep) => PEER_PREFIX + code + (ep ? '-' + ep : '');
+const toJSONState = H => JSON.stringify(H, (k, v) => v instanceof Set ? {__set:[...v]} : v);
+const fromJSONState = j => JSON.parse(j, (k, v) => v && v.__set ? new Set(v.__set) : v);
 function saveGame() {
   const H = G.host; if (!H || !G.isHost) return;
   if (H.phase !== 'day' && H.phase !== 'report') { try { localStorage.removeItem(GAME_KEY); } catch (e) {} return; }
-  try { localStorage.setItem(GAME_KEY, JSON.stringify({code:G.code, at:Date.now(), day:H.day, host:H}, (k, v) => v instanceof Set ? {__set:[...v]} : v)); } catch (e) {}
+  try { localStorage.setItem(GAME_KEY, JSON.stringify({code:G.code, ep:G.epoch || 0, at:Date.now(), day:H.day, host:H}, (k, v) => v instanceof Set ? {__set:[...v]} : v)); } catch (e) {}
 }
 function loadGame() {
   try { const g = JSON.parse(localStorage.getItem(GAME_KEY), (k, v) => v && v.__set ? new Set(v.__set) : v);
@@ -923,67 +934,127 @@ function loadGame() {
 }
 function restoreHost(data) {
   const H = Object.assign(new Host(), data);
-  for (const sh of H.shops) if (!sh.bot && sh.conn !== 'host') sh.online = false;
+  for (const sh of H.shops) if (!sh.bot) { sh.online = false; sh.conn = null; }
   H.sendT = 0; H.ready = H.ready instanceof Set ? H.ready : new Set();
   return H;
 }
 addEventListener('pagehide', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame(); });
-function startHost(fixedCode, resume, tries = 0) {
+function startHost(fixedCode, resume, tries = 0, ep = 0, takeover = false) {
   const code = fixedCode || makeCode();
   lmsg(resume ? '試合を復活させてる…（友だちは自動でもどってくる）' : '部屋をつくってる…');
-  const peer = new Peer(PEER_PREFIX + code, {debug:1});
+  const peer = new Peer(hostId(code, ep), {debug:1});
   peer.on('open', () => {
     if (G.host) return; // 通信が切れてつなぎ直したときは、ゲームを作り直さない
-    G.peer = peer; G.isHost = true; G.code = code; G.myConn = 'host'; G.host = resume ? restoreHost(resume.host) : new Host();
+    G.peer = peer; G.isHost = true; G.code = code; G.epoch = ep; G.migrating = false; G.hostLost = null; G.myConn = 'host'; G.host = resume ? restoreHost(resume.host) : new Host();
     peer.on('connection', conn => {
       conn.on('open', () => G.conns.set(conn.peer, conn));
       conn.on('data', d => { if (!G.conns.has(conn.peer)) G.conns.set(conn.peer, conn); G.host.handle(conn.peer, d); });
-      conn.on('close', () => { G.conns.delete(conn.peer); const s = G.host.byConn(conn.peer); if (s) s.online = false; });
+      conn.on('close', () => { G.conns.delete(conn.peer); if (!G.host) return; const s = G.host.byConn(conn.peer); if (s) { s.online = false; G.host.checkReady(); } });
       conn.on('error', () => {});
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
     G.host.handle('host', {t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
-    if (resume) G.host.say(`${G.name || 'ホスト'}がもどってきた！ 試合再開するぜー！`);
+    if (takeover) { G.host.say(`${G.name}のスマホがホストを引き継いだ！ いない人の店はおまかせ営業で回すぜー`); G.host.addEv(`ホストが落ちたので${G.name}が引き継いだ`); }
+    else if (resume) G.host.say(`${G.name || 'ホスト'}がもどってきた！ 試合再開するぜー！`);
     let last = performance.now(), saveT = 0;
-    const step = () => { const now = performance.now(); const dt = Math.min(0.5, (now - last) / 1000); G.host.tick(dt); last = now; saveT += dt; if (saveT > 3) { saveT = 0; saveGame(); } };
-    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], {type:'text/javascript'}))); w.onmessage = step; }
-    catch (e) { setInterval(step, 100); }
+    const step = () => { if (!G.isHost || !G.host) return; const now = performance.now(); const dt = Math.min(0.5, (now - last) / 1000); G.host.tick(dt); last = now; saveT += dt; if (saveT > 3) { saveT = 0; saveGame(); shareFull(); G.probeN = (G.probeN || 0) + 1; if (G.probeN % 4 === 0 && !G.probing && G.host.shops.some(x => !x.bot && !x.online && !x.bankrupt)) { G.probing = true; const ep0 = G.epoch || 0; probeSuccessor(G.code, ep0, (c, pr) => { G.probing = false; if (G.isHost) demoteToClient(c, pr); }, () => { G.probing = false; }); } } };
+    stopStepper();
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], {type:'text/javascript'}))); w.onmessage = step; G.stepper = w; }
+    catch (e) { G.stepper = setInterval(step, 100); }
     history.replaceState(null, '', '?room=' + code);
   });
   peer.on('error', e => {
-    if (e.type === 'unavailable-id') { peer.destroy(); if (fixedCode && tries < 40) { lmsg('部屋を取りもどしてる…（' + (tries + 1) + '）'); setTimeout(() => startHost(fixedCode, resume, tries + 1), 3000); } else startHost(); }
+    if (e.type === 'unavailable-id' && takeover) { peer.destroy(); G.migrating = false; G.peer = null; connectHost(code, ep); return; } // ほかの人が先に引き継いだ → そっちに入る
+    if (e.type === 'unavailable-id') { peer.destroy(); if (fixedCode && tries < 40) { lmsg('部屋を取りもどしてる…（' + (tries + 1) + '）'); setTimeout(() => startHost(fixedCode, resume, tries + 1, ep), 3000); } else startHost(); }
     else if (!G.started) { lmsg('つながらなかった：' + e.type); $('#bHost').disabled = false; }
   });
 }
-// ホストから6秒なにも届かなければ、切れたとみなしてつなぎ直す（ホストがアプリを閉じたとき用）
-setInterval(() => { if (G.isHost || !G.started || !G.hostConn || !G.code) return; if (Date.now() - (G.lastRx || Date.now()) > 6000) { G.lastRx = Date.now(); toast('ホストが落ちた！もどってくるまで待ってるぜー（自動でつなぎ直す）'); try { G.hostConn.close(); } catch (e) {} clearTimeout(G.rejoinT); G.rejoinT = setTimeout(() => startJoin(G.code), 1500); } }, 2000);
+function stopStepper() { if (!G.stepper) return; if (G.stepper.terminate) G.stepper.terminate(); else clearInterval(G.stepper); G.stepper = null; }
+// ホストが3秒ごとに、試合の全部を友だちに配る（ホストが落ちたら、これを使って引き継ぐ）
+function shareFull() {
+  if (!G.isHost || !G.host || (G.host.phase !== 'day' && G.host.phase !== 'report')) return;
+  const json = toJSONState(G.host);
+  for (const c of G.conns.values()) if (c.open) try { c.send({t:'full', ep:G.epoch || 0, json}); } catch (e) {}
+}
+// 引き継ぐ順番：参加した順（ホストとCPUと、もういない人をのぞく）
+function succOrder() {
+  if (!G.full) return [];
+  try { const H = G.full.H || (G.full.H = fromJSONState(G.full.json)); return H.shops.filter(x => !x.bot && x.conn !== 'host' && x.online && !x.bankrupt).sort((a, b) => a.id - b.id).map(x => x.key); } catch (e) { return []; }
+}
+// ホストにつなぐ（ep＝何代目のホストか）
+function connectHost(code, ep) {
+  const go = peer => {
+    const conn = peer.connect(hostId(code, ep), {reliable:true, serialization:'json'});
+    conn.on('open', () => {
+      if (G.isHost || (G.hostConn && G.hostConn.open && G.hostConn !== conn)) { conn.close(); return; }
+      G.hostConn = conn; G.epoch = ep; G.hostLost = null; G.lastRx = Date.now();
+      conn.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
+    });
+    conn.on('data', m => { if (conn !== G.hostConn) return; G.lastRx = Date.now(); onMsg(m); });
+    conn.on('error', () => {});
+  };
+  let peer = G.peer && !G.peer.destroyed ? G.peer : null;
+  if (!peer) { peer = new Peer({debug:1}); G.peer = peer; peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} }); peer.on('error', e => { if (!G.started && e.type === 'peer-unavailable') { lmsg('部屋が見つからない。コードを確認してね'); $('#bJoin').disabled = false; } }); }
+  G.myConn = peer.id;
+  if (peer.open) go(peer); else peer.once('open', () => { G.myConn = peer.id; go(peer); });
+}
 function startJoin(code) {
   lmsg('つないでる…');
-  G.code = code;
-  const peer = G.peer && !G.peer.destroyed ? G.peer : new Peer({debug:1});
-  const go = () => {
-    G.peer = peer; G.myConn = peer.id;
-    const conn = peer.connect(PEER_PREFIX + code, {reliable:true, serialization:'json'});
-    G.hostConn = conn;
-    const to = setTimeout(() => { if (!G.started) { lmsg('部屋が見つからない。コードを確認してね'); $('#bJoin').disabled = false; } }, 12000);
-    conn.on('open', () => { clearTimeout(to); conn.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()}); });
-    G.lastRx = Date.now(); conn.on('data', m => { G.lastRx = Date.now(); onMsg(m); });
-    conn.on('close', () => { if (G.started) { toast('ホストとの接続が切れた！わり！もう一度つなぐぜー'); clearTimeout(G.rejoinT); G.rejoinT = setTimeout(() => startJoin(code), 2500); } });
-  };
-  if (peer.open) go(); else peer.on('open', go);
-  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-  peer.on('error', e => {
-    if (G.started) { clearTimeout(G.rejoinT); G.rejoinT = setTimeout(() => startJoin(code), 3000); return; }
-    lmsg(e.type === 'peer-unavailable' ? '部屋が見つからない。コードを確認してね' : 'つながらなかった：' + e.type);
-    $('#bJoin').disabled = false;
-  });
+  G.code = code; G.epoch = G.epoch || 0;
+  connectHost(code, G.epoch);
+  setTimeout(() => { if (!G.started) { lmsg('部屋が見つからない。コードを確認してね'); $('#bJoin').disabled = false; } }, 12000);
 }
+// 友だち側：ホストから6秒届かない → 30秒待つ → 参加した順に1人がホストを引き継ぐ
+setInterval(() => {
+  if (G.isHost || !G.started || !G.code || G.migrating) return;
+  const away = Date.now() - (G.lastRx || Date.now());
+  if (away < 6000) { if (G.hostLost) G.hostLost = null; return; }
+  if (!G.hostLost) { G.hostLost = G.lastRx; try { G.hostConn && G.hostConn.close(); } catch (e) {} G.hostConn = null; SND.play('alarm'); }
+  const lost = Date.now() - G.hostLost;
+  const order = succOrder(), i = order.indexOf(G.key);
+  const left = Math.max(0, Math.ceil((30000 - lost) / 1000));
+  $('#msgbar').textContent = left > 0 ? `ホストが落ちた！ 待ってる…あと${left}秒で、だれかのスマホが引き継ぐ` : 'ホストを引き継ぎ中…そのまま待ってて';
+  if (G.full && i >= 0 && lost >= 30000 + i * 15000) { takeOver(); return; }
+  if (!G.joinTry || Date.now() - G.joinTry > 3000) { G.joinTry = Date.now(); connectHost(G.code, G.epoch || 0); connectHost(G.code, (G.epoch || 0) + 1); }
+}, 1000);
+function takeOver() {
+  G.migrating = true;
+  const ep = (G.full.ep || 0) + 1, data = G.full.H || fromJSONState(G.full.json);
+  try { G.peer && G.peer.destroy(); } catch (e) {} G.peer = null; G.hostConn = null; G.conns = new Map();
+  startHost(G.code, {host:data}, 0, ep, true);
+}
+// 元のホストが戻ってきたとき：もうだれかが引き継いでいたら、プレイヤーとして入り直す
+function probeSuccessor(code, ep, onFound, onNone) {
+  const peer = G.peer && !G.peer.destroyed && G.peer.open ? G.peer : new Peer({debug:1});
+  let done = false; const fin = (f, c) => { if (done) return; done = true; f(c, peer); };
+  const go = () => { const c = peer.connect(hostId(code, ep + 1), {reliable:true, serialization:'json'}); c.on('open', () => fin(onFound, c)); };
+  peer.on('error', e => { if (e.type === 'peer-unavailable') fin(onNone); });
+  if (peer.open) go(); else peer.once('open', go);
+  setTimeout(() => fin(onNone), 6000);
+}
+function demoteToClient(c, peer) {
+  stopStepper(); G.isHost = false; G.host = null; for (const x of G.conns.values()) try { x.close(); } catch (e) {} G.conns = new Map();
+  try { localStorage.removeItem(GAME_KEY); } catch (e) {}
+  if (G.peer && G.peer !== peer) try { G.peer.destroy(); } catch (e) {}
+  G.peer = peer; G.myConn = peer.id; G.epoch = (G.epoch || 0) + 1; G.hostConn = c; G.lastRx = Date.now(); G.started = true;
+  c.on('data', m => { if (c !== G.hostConn) return; G.lastRx = Date.now(); onMsg(m); });
+  c.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
+  toast('留守の間に、ほかの人がホストを引き継いでた。プレイヤーとしてもどったぜー');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { G.hiddenAt = Date.now(); return; }
+  if (G.isHost && G.host && G.hiddenAt && Date.now() - G.hiddenAt > 25000 && G.host.phase !== 'lobby' && G.host.phase !== 'end') {
+    const ep = G.epoch || 0; try { if (G.peer && G.peer.disconnected) G.peer.reconnect(); } catch (e) {}
+    setTimeout(() => probeSuccessor(G.code, ep, (c, peer) => { G.epoch = ep; demoteToClient(c, peer); }, () => {}), 1500);
+  }
+});
 
 // ===== 受け取る =====
 function onMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
+    case 'full': G.full = m; G.epoch = m.ep || 0; break;
     case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; show('sWait'); break;
     case 'deny': lmsg(m.text); $('#bJoin').disabled = false; break;
     case 's': onState(m); break;
@@ -1405,7 +1476,7 @@ function renderSheet() {
         const pr = st.prevRank[x.id], mv = pr ? pr - (i + 1) : 0;
         const arrow = mv > 0 ? `<span class="pos">▲${mv}</span>` : mv < 0 ? `<span class="neg">▼${-mv}</span>` : '<span style="opacity:.4">―</span>';
         const mine = x.id === s.id;
-        return `<div style="display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;${mine ? 'background:#fff1c4;border:2px solid #f08a3c' : ''}">
+        return `${!x.bot && !x.online && !x.bankrupt ? '<div class="note" style="margin:4px 6px -2px;color:#c0392b">↓ おるす中（おまかせ営業）</div>' : ''}<div style="display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;${mine ? 'background:#fff1c4;border:2px solid #f08a3c' : ''}">
           <div style="font-size:20px;width:26px;text-align:center">${`<span class="rk rk${i}">${i + 1}</span>`}</div>${face(x)}
           <div style="flex:1;line-height:1.3;min-width:0"><div class="ell"><span class="chip" style="background:${x.color}"></span><b>${esc(x.shop)}</b> <span style="font-size:11px;opacity:.7">${esc(x.name)}${x.bot ? '' : ''}</span></div><span class="note">今日 ${yen(x.d.rev)}・${menu(x.cur).ic}</span></div>
           <div style="text-align:right;line-height:1.3"><span class="${score(x) < 0 ? 'neg' : ''}">${yen(score(x))}</span><br>${arrow}</div></div>`;
@@ -2315,7 +2386,8 @@ function frame(ts) {
   { const sv = loadGame(); if (sv) { const box = document.createElement('div'); box.className = 'win'; box.id = 'resumeBox';
       box.innerHTML = `<div class="ttl">試合のとちゅうがある</div><div class="bd"><div style="font-size:14px">部屋 <b>${esc(sv.code)}</b>・${sv.day ? sv.day + '日目' : '開店準備'}（${Math.max(1, Math.round((Date.now() - sv.at) / 60000))}分前）</div><div class="note">あなたがホストの試合。「続きから」を押すと同じ部屋が復活して、友だちも自動でもどってくる</div><button class="pbtn go" id="bResume">続きから</button><button class="pbtn sub" id="bDrop" style="margin-top:6px">この試合はやめる</button></div>`;
       $('.hero').after(box);
-      $('#bResume').onclick = () => { $('#bResume').disabled = true; const me = sv.host.shops.find(x => x.conn === 'host') || {}; G.name = me.name || G.name; G.shop = me.shop || G.shop; G.started = true; startHost(sv.code, sv); };
+      $('#bResume').onclick = () => { $('#bResume').disabled = true; const me = sv.host.shops.find(x => x.conn === 'host') || {}; G.name = me.name || G.name; G.shop = me.shop || G.shop; G.code = sv.code; lmsg('試合をさがしてる…');
+        probeSuccessor(sv.code, sv.ep || 0, (c, peer) => { G.epoch = sv.ep || 0; demoteToClient(c, peer); }, (c, peer) => { try { if (peer && peer !== G.peer) peer.destroy(); } catch (e) {} G.peer = null; G.started = true; startHost(sv.code, sv, 0, sv.ep || 0); }); };
       $('#bDrop').onclick = () => { if (confirm('とちゅうの試合を消す？')) { localStorage.removeItem(GAME_KEY); box.remove(); } };
       if (room === sv.code) lmsg('とちゅうの試合がある。上の「続きから」を押してね'); } }
   $('#bJoin').onclick = () => {
