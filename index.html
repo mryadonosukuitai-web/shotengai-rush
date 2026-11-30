@@ -46,6 +46,8 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .todo{margin-top:6px;background:#fff8e0;border:2px dashed #e0b25a;border-radius:10px;padding:6px 8px;font-size:12px;line-height:1.5}.todo b{display:block;font-size:13px}
 .tabhelp{background:#e8f3ff;border:2px solid #6b9bd1;border-radius:10px;padding:7px 9px;margin-bottom:8px;font-size:13px;line-height:1.5}.tabhelp b{display:block}.tabhelp button{display:block;margin:6px 0 0 auto;background:#6b9bd1;color:#fff;border:0;border-radius:8px;padding:4px 14px;font-family:inherit;font-size:13px}
 .tabq{text-align:right;font-size:11px;color:#6b9bd1;text-decoration:underline;margin:-2px 0 4px;cursor:pointer}
+.recbox{background:#eaf6e4;border:2px solid #6bb36b;border-radius:10px;padding:6px 9px;margin-top:8px;font-size:13px;line-height:1.45}
+.bars em{display:block;font-size:9px;font-style:normal;opacity:.75}
 .nexthint{background:#fff1c4;border:2px solid #f0a33c;border-radius:10px;padding:6px 9px;margin-bottom:8px;font-size:13px;line-height:1.45}.nexthint b{display:block;font-size:11px;color:#c0632a}
 #dayl,#hudRow2{cursor:pointer}
 .gnote{margin:8px 2px 0;padding:8px 10px;background:#fff3d6;border:2px dashed #e0b25a;border-radius:10px;font-size:13px;line-height:1.5}
@@ -68,7 +70,10 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 #quick button{font-family:inherit;border:2px solid var(--brown);border-radius:8px;background:#ffd96b;box-shadow:0 2px 0 var(--brown);padding:6px 0;font-size:14px}
 #quick .qp{font-size:15px;text-align:center;flex:1.3;line-height:1.1}
 #quick .qp small{display:block;font-size:10px;opacity:.75}
-body.quickpad{padding-bottom:70px}
+body.quickpad{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+/* スマホで画面が左右に揺れない・下のボタンが固定バーに隠れない */
+html{overflow-x:hidden}body{overflow-x:clip;touch-action:pan-y;max-width:100vw}#app{overflow-x:clip}
+.sheet{padding-bottom:calc(60px + env(safe-area-inset-bottom)) !important}
 body.quickpad .qdup{display:none}
 .rk{display:inline-block;width:24px;height:24px;line-height:21px;border-radius:50%;border:2px solid #8a5a12;background:#e9dcc0;color:#4a2f1b;font-size:13px;text-align:center}
 .rk0{background:radial-gradient(circle at 35% 35%,#fff7b8,#f4c548 50%,#c98a1c)}
@@ -249,6 +254,6 @@ tr.sum td{border-top:2px solid var(--brown)}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=84"></script>
+<script src="game.js?v=87"></script>
 </body>
 </html>
