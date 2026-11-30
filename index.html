@@ -80,6 +80,10 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .revbtn i{position:absolute;left:0;bottom:0;height:4px;background:#ffd96b}
 #orderbar{display:none;background:#ffe3d6;border-bottom:3px solid var(--brown);padding:5px 10px;font-size:12px}
 #orderbar .prog{margin-top:3px;height:9px}
+#orderbar .obtn{flex:none;background:#f08a3c;color:#fff;border:2px solid var(--brown);border-radius:8px;padding:5px 8px;font:inherit;font-size:12px;font-weight:bold;box-shadow:0 2px 0 var(--brown)}
+#orderbar .obtn:disabled{opacity:.45}
+#roomWrap.flash{animation:flash .9s}
+@keyframes flash{0%,100%{filter:none}20%{filter:brightness(1.8) saturate(1.4)}50%{filter:brightness(1.2)}}
 .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .gn{background:#fff;border:3px solid var(--cream2);border-radius:8px;text-align:center;font-size:10px;padding:2px 0 3px}
@@ -198,6 +202,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=33"></script>
+<script src="game.js?v=35"></script>
 </body>
 </html>
