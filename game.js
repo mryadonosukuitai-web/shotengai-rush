@@ -3,10 +3,13 @@
 // 部屋をつくった人のスマホがホスト（計算役）。PeerJS（WebRTC）でつなぐ
 const VERSION = 'v1';
 const PEER_PREFIX = 'shotengai-rush-v1-';
-const DAYS = 8, DAY_SEC = 60, PREP_SEC = 60, REPORT_SEC = 35;
+let DAYS = 8; // 試合の長さ（8日か16日。ホストが待合室で選ぶ）
+const DAY_SEC = 60, PREP_SEC = 60, REPORT_SEC = 35;
 const START_CASH = 30000, RENT = 2000, MAX_SHOPS = 5, MAX_DEBT = 100000, LOAN = 20000;
 const AD_COST = 3000, DEV_COST = 5000, DEV_SEC = 8, FEST_UNIT = 2000;
-const GP_DAYS = [4, 8];
+const isGP = d => d === DAYS || d % 4 === 0; // グルメグランプリ（4日ごと＋最終日）
+const isTruce = d => d < DAYS && (d % 8 === 4 || d % 8 === 7); // となり町との合戦（休戦日）
+const STAGE_GOAL = () => STAGES[STAGES.length - 1][1];
 const RANKS = [['D', 0], ['C', 60000], ['B', 160000], ['A', 320000], ['S', 550000]];
 const COLORS = ['#ff6b6b', '#ffa94d', '#4dabf7', '#51cf66', '#9775fa', '#8d5524', '#f783ac', '#ffd43b'];
 const ING = [['wheat', '小麦', ''], ['egg', '卵', ''], ['milk', '牛乳', ''], ['meat', '肉', ''], ['veg', '野菜', ''], ['fruit', '果物', ''], ['rice', '米', ''], ['cheese', 'チーズ', '']];
@@ -76,7 +79,8 @@ const GSUF = {bakery:['', 'ベーカリー'], cafe:['カフェ・', ''], ramen:[
 function autoShop(g, nm) { const f = GSUF[g] || ['', '商店']; return (f[0] + (nm || 'たろう') + f[1]).slice(0, 10); }
 // 店のランク（その試合の売上の合計で上がる）と、壁に増える「証」
 const GROW = [['屋台', 0, ''], ['町の店', 30000, '雑誌の切り抜き'], ['人気店', 100000, 'サイン色紙'], ['行列店', 200000, '表彰状'], ['商店街の顔', 320000, '金の看板']];
-const growOf = rev => { let g = 0; GROW.forEach((x, i) => { if (rev >= x[1]) g = i; }); return g; };
+const growNeed = i => Math.round(GROW[i][1] * DAYS / 8); // 16日勝負なら目安も2倍
+const growOf = rev => { let g = 0; GROW.forEach((x, i) => { if (rev >= growNeed(i)) g = i; }); return g; };
 const EXPAND = ['', '', 'テーブル席', 'カウンター席', 'テラス席（外気浴にもなる）', '2階席（秘密基地）'];
 const COMBOS = [
   {id:'c_year', a:'d_tree', b:'d_cat', name:'年末大売り出し', text:'ツリー＋招き猫：お祭り気分の客が来る'},
@@ -268,6 +272,7 @@ class Host {
       }
       case 'start': if (from === G.myConn && this.phase === 'lobby' && this.shops.length >= 1) this.startGame(); return;
       case 'again': if (from === G.myConn && this.phase === 'end') this.toLobby(); return;
+      case 'setdays': if (from === G.myConn && this.phase === 'lobby' && (m.n === 8 || m.n === 16)) { this.days = m.n; DAYS = m.n; this.say(`今回は${m.n}日勝負だぜー！`); } return;
       case 'newstreet': if (from === G.myConn && this.phase === 'lobby') { this.street = newStreet(); saveStreet(this.street); this.toLobby(); this.say('新しい商店街から始めるべー！'); } return;
       case 'react': if (s) this.act(s, {a:'react', i:m.i, r:m.r}); return;
       case 'ready': if (s) { this.ready.add(s.id); this.checkReady(); } return;
@@ -381,7 +386,7 @@ class Host {
         const to = this.shops.find(x => x.id === m.to); if (!to || to.id === s.id || to.bankrupt) return;
         if (this.phase !== 'report' || this.day >= DAYS) return this.toast(s, '売上勝負は決算のあいだに申し込むべし！');
         if (s.duel) return this.toast(s, '勝負は1日1つまで！欲張ると逮捕w');
-        if (this.day + 1 === 4 || this.day + 1 === 7) return this.toast(s, 'あしたはとなり町との合戦で休戦！勝負は気にせず休んでくれい！');
+        if (isTruce(this.day + 1)) return this.toast(s, 'あしたはとなり町との合戦で休戦！勝負は気にせず休んでくれい！');
         if (this.shops.some(x => x !== s && x.duel && x.duel.to === to.id && x.duel.day === this.day + 1) || (to.duel && to.duel.day === this.day + 1)) return this.toast(s, 'その店はあしたもう別の勝負がある！モテモテかよw');
         const rk0 = [...this.shops].sort((a, b) => score(b) - score(a)); if (rk0[0] === s) return this.toast(s, '1位は指名できん！王者は挑まれるのを待つべし'); const up = rk0.indexOf(to) < rk0.indexOf(s); const lr = (to.hist[to.hist.length - 1] || {rev:20000}).rev;
         s.duel = {to:to.id, day:this.day + 1, up, stake:up ? Math.round(Math.max(5000, lr * 0.25) / 500) * 500 : Math.round(Math.max(1000, lr * 0.125) / 500) * 500};
@@ -524,6 +529,7 @@ class Host {
   projCost(i) { const P = PROJECTS[i]; return P ? Math.round(P.cost * Math.max(0.4, this.shops.length / 5) / 1000) * 1000 : 0; }
   activity() { return Math.round((this.street.bonus || 0) + (this.street.rev + this.totalRev) / 80000 + this.street.built.length * 10 + Object.keys(this.street.fac).length * 3); }
   startGame() {
+    DAYS = this.days = this.days || 8;
     for (const s of this.shops) if (s.menus && s.hist && s.hist.length) s.profile = Object.assign({}, s.profile || {}, {menus:s.menus, reno:Math.min(3, s.reno || 1), decor:s.decor || [], combos:s.combos || []});
     if (this.street.done) { this.street.season++; this.street.done = false; saveStreet(this.street); }
     this.proj = {i:this.street.built.length, pool:0, by:{}, cost:0}; this.inv = {f:null, pool:0, by:{}};
@@ -547,8 +553,8 @@ class Host {
     this.rankPos = Object.fromEntries([...this.shops].sort((a, b) => score(b) - score(a)).map((x, i) => [x.id, i + 1]));
     this.events = []; this.reacts = {};
     this.order = null; this.town = null;
-    if ((this.day === 4 || this.day === 7)) { const tot = this.shops.reduce((a, x) => a + ((x.hist[x.hist.length - 1] || {rev:0}).rev), 0); this.town = {target:Math.round(Math.max(60000, tot * 1.12) / 1000) * 1000, name:pick(['となり町の駅前商店街', '川向こうの銀座通り', 'となり町のモール'])}; this.say(`今日は休戦！ 全員で${this.town.name}をブッチギるぜー！ 売上合戦。5店の合計で${yen(this.town.target)}を超えたら勝ち（8割で銅メダル）。今日は仕込み1割引`); }
-    if (this.day >= 3 && this.day < DAYS && this.day !== 4 && this.day !== 7 && (this.day === 3 || this.day === 6 || Math.random() < 0.25)) {
+    if (isTruce(this.day)) { const tot = this.shops.reduce((a, x) => a + ((x.hist[x.hist.length - 1] || {rev:0}).rev), 0); this.town = {target:Math.round(Math.max(60000, tot * 1.12) / 1000) * 1000, name:pick(['となり町の駅前商店街', '川向こうの銀座通り', 'となり町のモール'])}; this.say(`今日は休戦！ 全員で${this.town.name}をブッチギるぜー！ 売上合戦。5店の合計で${yen(this.town.target)}を超えたら勝ち（8割で銅メダル）。今日は仕込み1割引`); }
+    if (this.day >= 3 && this.day < DAYS && !isTruce(this.day) && (this.day % 8 === 3 || this.day % 8 === 6 || Math.random() < 0.25)) {
       const O = pick(ORDERS); const n = this.shops.filter(x => !x.bankrupt).length;
       const live2 = this.shops.filter(x => !x.bankrupt); const present = [...new Set(live2.map(x => catOf(x.cur)))];
       const parts = present.map(c => { const k = live2.filter(x => catOf(x.cur) === c).length; return {c, need:Math.max(20, Math.ceil(k * 15 / 10) * 10), got:0}; });
@@ -562,7 +568,7 @@ class Host {
       if (live.length) { const s = pick(live); s.rep = clamp(s.rep + 0.2, 0, 1); this.say(`${s.shop} がテレビに出た！寝ぐせのまま！評判アップ`); }
     }
     if (this.day === DAYS) { this.say('最終日・大勝負デー！ブッチギレ〜〜〜！！！ お客1.5倍・グランプリ賞金3倍。逆転いけるぜー！'); this.addEv('最終日・大勝負デー！'); }
-    else if (GP_DAYS.includes(this.day)) this.say('今日はグルメグランプリ！ 閉店後に審査があるぜー！');
+    else if (isGP(this.day)) this.say('今日はグルメグランプリ！ 閉店後に審査があるぜー！');
     for (const s of this.shops) if (s.bot) this.botPlan(s); else if (this.away(s)) this.awayPlan(s);
   }
 
@@ -707,7 +713,7 @@ class Host {
     this.jvSettle();
     // グルメグランプリ
     this.gp = null;
-    if (GP_DAYS.includes(this.day)) {
+    if (isGP(this.day)) {
       const live = this.shops.filter(s => !s.bankrupt);
       const sc = live.map(s => ({id:s.id, shop:s.shop, menu:menu(s.cur).emoji + menu(s.cur).name,
         score:Math.round(this.appeal(s) * 10 + s.rep * 30 + Math.min(40, s.d.sold) * 0.5)})).sort((a, b) => b.score - a.score);
@@ -781,7 +787,7 @@ class Host {
     const cute = x => (x.decor || []).reduce((a, id) => a + (DECOR.find(y => y.id === id) || {cute:0}).cute, 0) + (x.likes || 0) + (x.combos || []).length * 2;
     const delivered = x => this.deliveredTotal ? (this.deliveredTotal[x.id] || 0) : 0;
     const AW = [
-      ['総合優勝（ブッチギレ優勝）', x => ranking[0] === x ? 1 : 0, x => `8日間のもうけ ${yen(score(x))}`],
+      ['総合優勝（ブッチギレ優勝）', x => ranking[0] === x ? 1 : 0, x => `${DAYS}日間のもうけ ${yen(score(x))}`],
       ['助っ人王（参戦するぜー賞）', x => Object.values(this.helpTotal || {}).length ? (this.helpTotal[x.id] || 0) : 0, x => `助っ人納品 ${this.helpTotal[x.id]}個`, true],
       ['納品王（運び屋）', delivered, x => `大口注文に${delivered(x)}個`, true],
       ['いちばんかっけぇ店', cute, x => `飾り${(x.decor || []).length}個・いいね${x.likes || 0}`],
@@ -809,7 +815,7 @@ class Host {
     const stg = stageOf(this.activity());
     this.teamResult = {stage:stg, act:this.activity(), built:this.street.built.slice(), season:this.street.season, fac:Object.values(this.street.fac)};
     this.street.history.push({season:this.street.season, act:this.activity(), stage:stg[1]}); this.street.rev += this.totalRev; this.totalRev = 0; this.street.done = true; saveStreet(this.street);
-    this.say(`8日間おつ〜！ 商店街は「${stg[1]}」になったぜー！`);
+    this.say(`${DAYS}日間おつ〜！ 商店街は「${stg[1]}」になったぜー！`);
     ranking.forEach((s, i) => {
       if (s.bot) return;
       const got = awards.filter(a => a[1] === s.shop).map(a => a[0]);
@@ -909,7 +915,7 @@ class Host {
     if (this.day >= 2 && !this.town && Math.random() < 0.55 && s.cash > 7000) { const hum = this.shops.filter(x => x.id !== s.id && !x.bankrupt); if (hum.length) { const k = pick(['lure', 'gift', 'rumor', 'gift', 'spy']); this.act(s, {a:'tease', k, to:pick(hum).id}); } }
     if (this.day >= 1 && Math.random() < 0.35 && s.cash > 15000) this.act(s, {a:'invest'});
     if (Math.random() < 0.5) { const o = pick(this.shops.filter(x => x.id !== s.id)); if (o) this.act(s, {a:'like', to:o.id}); }
-    if (this.day >= 2 && this.day <= DAYS && this.day !== 4 && this.day !== 7 && !s.duel && Math.random() < 0.5) { const rk = [...this.shops].filter(x => !x.bankrupt).sort((a, b) => score(b) - score(a)); const i = rk.indexOf(s); const o0 = i > 0 ? rk[i - 1] : null; const o = o0 && !this.shops.some(x => x.duel && x.duel.day === this.day && (x.duel.to === o0.id || x === o0)) ? o0 : null; if (o) { s.duel = {to:o.id, day:this.day, up:rk.indexOf(o) < i, stake:Math.round(Math.max(5000, ((o.hist[o.hist.length - 1] || {rev:20000}).rev) * 0.25) / 500) * 500}; this.say(`${s.shop}が${o.shop}に売上勝負を申し込んだ！ 今日の売上が多いほうが${yen(s.duel.stake)}`); send(o.conn, {t:'poke', icon:'', k:'duel', from:s.shop, fromId:s.id, text:`${s.shop}から売上勝負！ 今日の売上で勝てば${yen(s.duel.stake)}`}); } }
+    if (this.day >= 2 && this.day <= DAYS && !isTruce(this.day) && !s.duel && Math.random() < 0.5) { const rk = [...this.shops].filter(x => !x.bankrupt).sort((a, b) => score(b) - score(a)); const i = rk.indexOf(s); const o0 = i > 0 ? rk[i - 1] : null; const o = o0 && !this.shops.some(x => x.duel && x.duel.day === this.day && (x.duel.to === o0.id || x === o0)) ? o0 : null; if (o) { s.duel = {to:o.id, day:this.day, up:rk.indexOf(o) < i, stake:Math.round(Math.max(5000, ((o.hist[o.hist.length - 1] || {rev:20000}).rev) * 0.25) / 500) * 500}; this.say(`${s.shop}が${o.shop}に売上勝負を申し込んだ！ 今日の売上が多いほうが${yen(s.duel.stake)}`); send(o.conn, {t:'poke', icon:'', k:'duel', from:s.shop, fromId:s.id, text:`${s.shop}から売上勝負！ 今日の売上で勝てば${yen(s.duel.stake)}`}); } }
     if (s.cash > 22000 && Math.random() < 0.3 && s.decor.length < 5) { const D = pick(DECOR.filter(x => !x.gold && !s.decor.includes(x.id) && x.cost <= 6000)); if (D) this.act(s, {a:'decor', id:D.id}); }
     if (this.day >= 2 && Math.random() < 0.2 && s.cash > 35000) { const F = FACILITIES.find(x => x.id === this.inv.f) || pick(FACILITIES.filter(x => !this.hasFac(x.id))); if (F) this.act(s, {a:'invite', f:F.id}); }
     if (this.day >= 3 && Math.random() < 0.25 && s.cash > 30000) this.act(s, {a:'invest'});
@@ -923,7 +929,7 @@ class Host {
   botRestock(s) { if (this.town && s.cheerDay !== this.day && Math.random() < 0.5) { const lv = this.shops.filter(x => !x.bankrupt && x.id !== s.id).sort((a, b) => a.d.rev - b.d.rev)[0]; if (lv) this.act(s, {a:'cheer', to:lv.id}); } if (s.cash > 4000) this.act(s, {a:'buy', n:10}); const O = this.order; if (O && !O.done && s.stock >= 10) { const own = O.parts.some(p => p.c === catOf(s.cur) && p.got < p.need); if ((own && Math.random() < 0.95) || (!own && this.t < 22 && Math.random() < 0.35)) this.act(s, {a:'deliver'}); } }
   snapshot() {
     return {
-      t:'s', ph:this.phase, day:this.day, tl:Math.max(0, Math.ceil(this.t)), tmax:this.phase === 'day' ? DAY_SEC : (this.day === 0 ? PREP_SEC : REPORT_SEC),
+      t:'s', days:this.days || DAYS, ph:this.phase, day:this.day, tl:Math.max(0, Math.ceil(this.t)), tmax:this.phase === 'day' ? DAY_SEC : (this.day === 0 ? PREP_SEC : REPORT_SEC),
       town:this.town ? Object.assign({}, this.town, {total:this.shops.reduce((a, x) => a + (x.bankrupt ? 0 : x.d.rev), 0)}) : null, events:this.events, duelRes:this.duelRes || [], loans:this.loans || {}, prevRank:this.prevRank, mvp:this.mvp || null, memos:this.street.memos || 0, leaderHits:this.leaderHits || 0, reacts:this.reacts || {}, order:this.order,
       proj:this.proj, built:this.street.built, act:this.activity(), inv:this.inv, invCost:this.inv.f ? this.facCost(FACILITIES.find(x => x.id === this.inv.f)) : 0, empty:this.emptyLots().length,
       street:{season:this.street.season + (this.street.done && this.phase !== 'end' ? 1 : 0), built:this.street.built, fac:this.street.fac, saved:this.street.rev > 0 || this.street.built.length > 0}, live:this.live, team:this.teamResult || null,
@@ -1009,7 +1015,7 @@ function loadGame() {
   return null;
 }
 function restoreHost(data) {
-  const H = Object.assign(new Host(), data);
+  const H = Object.assign(new Host(), data); if (H.days) DAYS = H.days;
   for (const sh of H.shops) if (!sh.bot) { sh.online = false; sh.conn = null; }
   H.sendT = 0; H.ready = H.ready instanceof Set ? H.ready : new Set();
   return H;
@@ -1173,7 +1179,7 @@ function showCook(n) {
   tick(); cookT = setInterval(tick, 340);
 }
 function onState(st) {
-  const prev = G.st; G.st = st;
+  const prev = G.st; G.st = st; if (st.days && !G.isHost) DAYS = st.days;
   if (prev && G.started) { const a = prev.shops.find(x => x.id === G.myShop), b = st.shops.find(x => x.id === G.myShop); if (a && b && b.stock > a.stock) { SND.play('cook'); if (!G.peek) toast(`${b.stock - a.stock}個 仕込んだぜー！（いま${b.stock}個）`); bakeT = 2.2; } }
   if (!G.started) return;
   if (st.ph === 'lobby') { show('sWait'); renderWait(); closeSheet(); }
@@ -1191,7 +1197,7 @@ function onState(st) {
   }
   if (G.started) {
     if (st.ph !== lastPh) {
-      if (st.ph === 'day') { SND.play('open'); SND.bgm('rush'); }
+      if (st.ph === 'day') { SND.play('open'); SND.bgm('rush'); const left = DAYS - st.day + 1; if (left === 3) celebrate('あと3日！', '', `${DAYS}日勝負もラストスパート。今のうちに追い上げろー！`); else if (left === 1) celebrate('最終決戦！', '', 'きょうで決着。お客1.5倍・グランプリ賞金3倍。まくれるぜー！'); }
       else if (st.ph === 'end') { SND.play('end'); SND.bgm('town'); }
       else if (st.ph === 'report' && lastPh === 'day') { SND.play('close'); SND.bgm('town'); }
       else SND.bgm('town');
@@ -1199,7 +1205,7 @@ function onState(st) {
     SND.hurry(st.ph === 'day' && st.tl <= 10);
   }
   if (G.started && st.ph !== lastPh && st.ph !== 'lobby') {
-    const m = st.ph === 'day' ? `${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? '8日間おつかれさま！' : st.day === 0 ? '開店準備するぜー！ まず仕込みを買って、値段を決めるべー！' : `${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
+    const m = st.ph === 'day' ? `${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? `${DAYS}日間おつかれさま！` : st.day === 0 ? '開店準備するぜー！ まず仕込みを買って、値段を決めるべー！' : `${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
     $('#msgbar').textContent = m;
   }
   if (st.ph === 'day' && lastPh !== 'day') G.voices = [];
@@ -1292,7 +1298,8 @@ function renderWait() {
     setHTML(gp, mine ? `<div class="ttl">あなたのジャンル</div><div class="bd"><div class="gns">${GENRES.map(g => { const by = st.shops.find(x => x.genre === g.id); const me_ = by && by.id === mine.id; return `<div class="gn ${me_ ? 'on' : ''}" style="${by && !me_ ? 'opacity:.4' : ''}" onclick="${by ? '' : `toHost({t:'setgenre',g:'${g.id}'});G.genre='${g.id}'`}"><img src="assets/${g.look}.png"><span>${g.name}${by && !me_ ? `<br><small>${esc(by.name)}</small>` : ''}</span></div>`; }).join('')}</div><div class="gnote"><b>${GP(mine.genre).name}の得意なこと</b>：${GP(mine.genre).text || ''}</div><div class="note">うすいジャンルは、ほかの人が選んでる</div></div>` : ''); }
   setHTML($('#wList'), st.shops.map(s => `<div><span><span class="chip" style="background:${s.color}"></span>${esc(s.shop)} <span style="opacity:.6;font-size:12px">${s.bot ? 'CPU・' : ''}${esc(s.name)}・${esc((GENRES.find(g => g.id === s.genre) || {}).name || '')}</span></span>${s.bot && G.isHost ? `<span onclick="toHost({t:'kick',id:${s.id}})" style="font-size:12px;text-decoration:underline;cursor:pointer">外す</span>` : (s.online ? '' : '<span style="opacity:.5">切断</span>')}</div>`).join(''));
   const sg = stageOf2(st.act || 0);
-  setHTML($('#wStreet'), st.street ? (st.street.saved ? `この商店街：<b>第${st.street.season}期</b>・${sg.cur[2]} ${sg.cur[1]}（活性度${st.act}）<br>前回の続きから遊ぶ（期＝何回目の試合か、活性度＝街のにぎわい。建てた施設は残る）。${G.isHost ? '<span style="text-decoration:underline" onclick="if(confirm(\'商店街をリセットして、シャッター街から始める？\'))toHost({t:\'newstreet\'})">新しい商店街にする（いまの街は消える）</span>' : ''}` : '新しい商店街（シャッター街）から始まる') : '');
+  { const dd = st.days || 8; setHTML($('#wDays'), G.isHost ? `<div class="grid2">${[8, 16].map(n => `<button class="pbtn ${dd === n ? 'go' : 'sub'}" style="margin:0" onclick="toHost({t:'setdays',n:${n}})">${n}日勝負<small>約${n === 8 ? 10 : 20}分</small></button>`).join('')}</div>` : `<div style="text-align:center;font-size:16px">今回は <b>${dd}日勝負</b>（約${dd === 8 ? 10 : 20}分）</div>`); }
+  setHTML($('#wStreet'), st.street ? (st.street.saved ? `この商店街：<b>第${st.street.season}期</b>・${sg.cur[2]} ${sg.cur[1]}（活性度${st.act}）<br>前回の続きから遊ぶ（期＝何回目の試合か、活性度＝街のにぎわい。建てた施設は残る）。<br><b>長いゴール</b>：何試合もかけて「${STAGE_GOAL()}」まで育てる（あと${Math.max(0, STAGES.length - 1 - STAGES.indexOf(sg.cur))}段階）。${G.isHost ? '<span style="text-decoration:underline" onclick="if(confirm(\'商店街をリセットして、シャッター街から始める？\'))toHost({t:\'newstreet\'})">新しい商店街にする（いまの街は消える）</span>' : ''}` : '新しい商店街（シャッター街）から始まる') : '');
   $('#hostCtl').style.display = G.isHost ? 'block' : 'none';
   $('#wWait').style.display = G.isHost ? 'none' : 'block';
   $('#bBot').disabled = st.shops.length >= MAX_SHOPS;
@@ -1303,7 +1310,7 @@ let curTab = 'shop';
 function renderGame() {
   const st = G.st, s = me(); if (!s) return;
   if (st.ph !== 'end' && G.cuteImg) G.cuteImg = null;
-  setHTML($('#dayl'), st.ph === 'end' ? 'おしまい' : st.day === 0 ? '開店前' : `DAY ${st.day}/${DAYS}`);
+  setHTML($('#dayl'), st.ph === 'end' ? 'おしまい' : st.day === 0 ? `${DAYS}日勝負` : `${st.day}/${DAYS}日`); $('#dayl').classList.toggle('hot', st.ph !== 'end' && st.day > 0 && DAYS - st.day <= 1);
   $('#timebar i').style.width = (st.tmax ? st.tl / st.tmax * 100 : 0) + '%';
   setHTML($('#tleft'), `${st.ph === 'day' ? '営業' : '準備'}${st.tl}秒`);
   setHTML($('#cash'), `<span class="coin"></span>${Math.round(s.cash).toLocaleString()}`);
@@ -1394,7 +1401,7 @@ function panelHTML(tab, s, st) {
   const mi = menu(s.cur), unit = s.unit, d = s.d;
   if (s.bankrupt && tab !== 'rival') return `<div class="note">倒産してしまった…。「商店街」タブでライバルの経営を見て学ぼう。</div>`;
   switch (tab) {
-    case 'shop': return `${(() => { const g = s.grow || 0, nx = GROW[g + 1], cur = GROW[g]; return `<div class="growbox"><b>${cur[0]}</b>${nx ? `<span>次は「${nx[0]}」まで売上あと${yen(Math.max(0, nx[1] - (s.revTotal || 0)))}</span><div class="prog"><i style="width:${Math.round(((s.revTotal || 0) - cur[1]) / (nx[1] - cur[1]) * 100)}%"></i></div>` : '<span>最高ランク！</span>'}</div>`; })()}<div class="stats">
+    case 'shop': return `${(() => { const g = s.grow || 0, nx = GROW[g + 1], cur = GROW[g]; return `<div class="growbox"><b>${cur[0]}</b>${nx ? `<span>次は「${nx[0]}」まで売上あと${yen(Math.max(0, growNeed(g + 1) - (s.revTotal || 0)))}</span><div class="prog"><i style="width:${Math.round(((s.revTotal || 0) - growNeed(g)) / (growNeed(g + 1) - growNeed(g)) * 100)}%"></i></div>` : '<span>最高ランク！</span>'}</div>`; })()}<div class="stats">
         <div class="st">仕込み<b>${s.stock}個</b></div>
         <div class="st">看板<b>${mi.ic}${esc(mi.name)}</b></div>
         <div class="st">今日のお客<b>${d.cust}人</b></div></div>
@@ -1568,7 +1575,7 @@ function renderSheet() {
     const rk = [...st.shops].sort((a, b) => score(b) - score(a));
     let html = '';
     if (st.day === 0) {
-      html += W('開店準備', `<div style="font-size:15px;line-height:2">① <b>値段</b>を決める（最初から目安の値段。そのままでもOK）<br>② <b>仕込みを買う</b>（ないと売れない。最初は10〜20個）<br>③ <b>準備OK</b>を押す（全員OKか、時間切れで開店）</div><div class="note">8日間で<b>もうけがいちばん多い店が優勝</b>。営業中はお客を見ているだけでOK。行列ができたら「まとめ会計」。</div>`);
+      html += W('開店準備', `<div style="font-size:15px;line-height:2">① <b>値段</b>を決める（最初から目安の値段。そのままでもOK）<br>② <b>仕込みを買う</b>（ないと売れない。最初は10〜20個）<br>③ <b>準備OK</b>を押す（全員OKか、時間切れで開店）</div><div class="note"><b>${DAYS}日勝負</b>。もうけがいちばん多い店が優勝。営業中はお客を見ているだけでOK。行列ができたら「まとめ会計」。</div>`);
     } else {
       const rows = rk.map((x, i) => {
         const pr = st.prevRank[x.id], mv = pr ? pr - (i + 1) : 0;
@@ -1596,7 +1603,7 @@ function renderSheet() {
       if ((st.duelRes || []).length) { const nm = id => st.shops.find(x => x.id === id) || {}; html = W('今日の売上勝負', st.duelRes.map(r => { const A = nm(r.a), B = nm(r.b), wA = r.w === r.a; return `<div class="duelcard"><div class="${wA ? 'win1' : ''}">${face(A)}<b>${esc(A.name || '')}</b><br><span style="font-size:10px">${esc(A.shop || '')}</span><br>${yen(r.ar)}</div><div class="vs">VS</div><div class="${!wA ? 'win1' : ''}">${face(B)}<b>${esc(B.name || '')}</b><br><span style="font-size:10px">${esc(B.shop || '')}</span><br>${yen(r.br)}</div></div><div style="text-align:center;margin:-2px 0 6px"><b>${esc((wA ? A : B).shop || '')}の勝ち！</b> ${yen(r.amt)}ゲット ${r.w === s.id ? 'ごちそうさま' : (r.a === s.id || r.b === s.id) ? 'くやしい' : ''}</div>`; }).join('')) + html; }
       { const inc = st.shops.filter(x => x.duel && x.duel.to === s.id && x.duel.day === st.day + 1);
         if (inc.length) html += W('勝負を挑まれた！', inc.map(x => `<div style="margin-bottom:6px">${face(x)} <b>${esc(x.name)}</b>（${esc(x.shop)}）から あしたの売上勝負・賭け金${yen(x.duel.stake)}<br><span class="note" style="margin:0">きのう：${esc(x.name)} ${yen((x.hist[x.hist.length - 1] || {rev:0}).rev)}／あなた ${yen((s.hist[s.hist.length - 1] || {rev:0}).rev)}</span></div>${x.duel.done ? `<div class="note">${x.duel.resp === 'double' ? '倍にして受けた' : '受けた'}</div>` : `<div style="display:flex;gap:6px"><button class="pbtn" style="flex:1;margin:0;padding:7px 0;font-size:12px" onclick="toHost({t:'act',a:'duelresp',from:${x.id},r:'ok'})">受ける</button><button class="pbtn" style="flex:1;margin:0;padding:7px 0;font-size:12px;background:#f4c548" onclick="toHost({t:'act',a:'duelresp',from:${x.id},r:'double'})">倍で受ける</button><button class="pbtn sub" style="flex:1;margin:0;padding:7px 0;font-size:12px" onclick="toHost({t:'act',a:'duelresp',from:${x.id},r:'run'})">逃げる<br><small>${yen(Math.round(x.duel.stake * 0.5 * ((s.runs || 0) + 1) / 100) * 100)}払う</small></button></div>`}`).join('')); }
-      if (st.day < DAYS && !s.bankrupt && st.day + 1 !== 4 && st.day + 1 !== 7) { const mine = s.duel; const others = st.shops.filter(x => x.id !== s.id && !x.bankrupt); const rk = [...st.shops].sort((a, b) => score(b) - score(a)); if (rk[0] && rk[0].id === s.id) { html += W('あしたの売上勝負', '<div class="note" style="margin:0">いま1位なので、指名はできない。挑まれるのを待とう</div>'); } else
+      if (st.day < DAYS && !s.bankrupt && !isTruce(st.day + 1)) { const mine = s.duel; const others = st.shops.filter(x => x.id !== s.id && !x.bankrupt); const rk = [...st.shops].sort((a, b) => score(b) - score(a)); if (rk[0] && rk[0].id === s.id) { html += W('あしたの売上勝負', '<div class="note" style="margin:0">いま1位なので、指名はできない。挑まれるのを待とう</div>'); } else
         html += W('あしたの売上勝負', mine ? `<div>${esc((st.shops.find(x => x.id === mine.to) || {}).shop || '')}に申し込み済み（${yen(mine.stake || 5000)}${mine.up ? '・勝てば1.5倍' : ''}${mine.resp === 'double' ? '・倍で受けられた' : ''}）。あしたの売上で勝てばもらえる、負けたら払う</div>` : `<div class="note" style="margin-top:0">1人を指名。あしたの売上が多いほうが、相手のきのうの売上の1/4（格下なら1/8）をもらう。格上に勝てば1.5倍。相手は逃げることもできる</div><div style="display:flex;flex-wrap:wrap;gap:6px">${others.map(x => `<button class="pbtn sub" style="flex:1 1 45%;margin:0;padding:7px 0;font-size:12px" onclick="toHost({t:'act',a:'duel',to:${x.id}})">${esc(x.shop)}（${rk.indexOf(x) + 1}位）<br><small>きのう${yen((x.hist[x.hist.length - 1] || {rev:0}).rev)}・賭け${yen(rk.indexOf(x) < rk.indexOf(s) ? Math.round(Math.max(5000, (x.hist[x.hist.length - 1] || {rev:20000}).rev * 0.25) / 500) * 500 : Math.round(Math.max(1000, (x.hist[x.hist.length - 1] || {rev:20000}).rev * 0.125) / 500) * 500)}${rk.indexOf(x) < rk.indexOf(s) ? '・格上！勝てば1.5倍' : ''}</small></button>`).join('')}</div>`); }
       { const V = (G.voices || []).slice(); if (V.length) { const avg = V.reduce((a, v) => a + v.st, 0) / V.length; const best = V.slice().sort((a, b) => b.st - a.st)[0], worst = V.slice().sort((a, b) => a.st - b.st)[0]; const pick3 = [best].concat(worst !== best ? [worst] : []).concat(V.filter(v => v !== best && v !== worst).slice(-1));
         html += W('今日のお客の声', `<div>平均満足度 <span style="color:#e0a43c">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span>（${avg.toFixed(1)}・${V.length}人に聞いた）</div>` + pick3.map(v => `<div style="padding:4px 0;border-top:1px dashed #a8703f;margin-top:4px"><img class="fi" src="assets/f_${v.fk}.png" alt="">${esc(v.who)}（${esc(v.dish)}・${yen(v.paid)}）<br><span style="color:#e0a43c">${'★'.repeat(v.st)}</span> 「${esc(v.c)}」</div>`).join('')); } }
@@ -1609,7 +1616,7 @@ function renderSheet() {
     if (st.day >= 1) html += `<div style="padding:0 10px"><button class="pbtn sub" onclick="snapShop()">お店の写真・アルバム（${(G.album || []).length}枚）</button></div>`;
     if (st.day < DAYS && s.hist.length) { const h = s.hist[s.hist.length - 1], fin = st.day + 1 === DAYS, cust = Math.round((h.cust || 0) * (fin ? 1.5 : 1) * ((st.nev && st.nev.lam) || 1)), cap = Math.round(((fin ? 1.3 : 1) * (0.7 + 0.1 * (s.reno - 1) + s.staff.reduce((a, c) => a + 0.12 + 0.05 * c.spd, 0))) * 60 + (fin ? 15 : 7) * 3), lost = Math.max(0, cust - cap), mg = Math.max(0, s.price - s.unit);
       html += W('あしたの作戦', `<div>予想のお客 <b>約${cust}人</b>${fin ? '（大勝負デーで1.5倍）' : ''}${st.nev && st.nev.lam && st.nev.lam !== 1 ? `（${esc(st.nev.name)}で${st.nev.lam > 1 ? '+' : ''}${Math.round((st.nev.lam - 1) * 100)}%）` : ''}・いまの人手でさばけるのは約${cap}人</div>${lost > 0 ? `<div class="neg">このままだと約${lost}人が帰りそう（約−${yen(lost * mg)}）</div><div class="note" style="margin-top:2px">バイト1人なら約21人さばける（¥3,000）・スタッフを雇うと約18人（日給${yen(s.cands && s.cands[0] ? s.cands[0].wage : 2500)}）・まとめ会計は押すたび3人${fin ? '（あしたはゲージ2倍速）' : ''}</div>` : '<div class="pos">いまの人手でさばけそう</div>'}<div class="note">仕込みのおすすめ：約${Math.round(Math.min(cust, cap + 10) * 1.05)}個（いま${s.stock}個）</div>`); }
-    if (st.nev) html += W(`${st.day === 0 ? '今日' : 'あした'}の予報：${esc(st.nev.name)}`, `<div class="note">${esc(st.nev.text)}</div>${GP_DAYS.includes(st.day + 1) ? '<div class="note" style="color:#f08a3c">あしたはグルメグランプリ！</div>' : ''}`);
+    if (st.nev) html += W(`${st.day === 0 ? '今日' : 'あした'}の予報：${esc(st.nev.name)}`, `<div class="note">${esc(st.nev.text)}</div>${isGP(st.day + 1) ? '<div class="note" style="color:#f08a3c">あしたはグルメグランプリ！</div>' : ''}`);
     html += `<div style="padding:0 10px 20px"><button class="pbtn sub" onclick="closeSheet()">とじる（お店を見ながら準備）</button>
       <button class="pbtn go" ${ready ? 'disabled' : ''} onclick="toHost({t:'ready'})">${ready ? '○ 準備OK（みんなを待ってる）' : '準備OK！（全員OKで開店）'}</button></div>`;
     out(html);
@@ -1623,12 +1630,12 @@ function renderSheet() {
     const meRec = loadMe();
     let html = `<div class="logo"><div class="t">授賞式</div></div>`;
     html += W('あなたの結果', `<div style="text-align:center"><span class="rk rk${myI}" style="width:54px;height:54px;line-height:50px;font-size:26px">${myI + 1}</span></div><div style="text-align:center;font-size:24px">${myI + 1}位 / ${rk.length}店</div>
-      <div style="text-align:center" class="note">${esc(s.shop)}・8日間のもうけ ${yen(score(s))}${s.style ? '<br>' + esc(s.style[0]) : ''}</div>
+      <div style="text-align:center" class="note">${esc(s.shop)}・${DAYS}日間のもうけ ${yen(score(s))}${s.style ? '<br>' + esc(s.style[0]) : ''}</div>
       ${mineAw.length ? `<div style="text-align:center;font-size:16px;margin-top:4px">${mineAw.map(esc).join('　')} を受賞！</div>` : ''}
       <div class="note" style="text-align:center;margin-top:6px">レシピ${s.menus.length}品・飾り${(s.decor || []).length}個・コンボ${(s.combos || []).length}は<b>次の期に持ち越し</b>${meRec.seasons ? `<br>あなたの通算：${meRec.seasons}試合・優勝${meRec.wins || 0}回` : ''}</div>`);
     if (st.mvp) html += W('この試合のMVP事件', `<div style="font-size:17px;text-align:center;line-height:1.5">${esc(st.mvp.text)}</div><div class="note" style="text-align:center">${st.mvp.day}日目・リアクション${st.mvp.n}個</div>`);
     html += `<div style="padding:0 10px"><button class="pbtn go" onclick="shareResult()">結果を画像にしてLINEでシェア</button></div>`;
-    if (tm) html += W('みんなの結果', `<div style="text-align:center;font-size:36px">${tm.stage[2]}</div><div style="text-align:center;font-size:18px">商店街は「${esc(tm.stage[1])}」に！</div><div class="note" style="text-align:center">第${tm.season}期・建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}　来たお店 ${(tm.fac || []).map(id => FACILITIES.find(x => x.id === id).icon).join('') || 'なし'}<br>街は保存された。次は第${tm.season + 1}期から続き！</div>`);
+    if (tm) html += W('みんなの結果', `<div style="text-align:center;font-size:36px">${tm.stage[2]}</div><div style="text-align:center;font-size:18px">商店街は「${esc(tm.stage[1])}」に！</div><div class="note" style="text-align:center">長いゴール「${STAGE_GOAL()}」まで あと${Math.max(0, STAGES.length - 1 - STAGES.findIndex(x => x[1] === tm.stage[1]))}段階。街は次の試合も続く</div><div class="note" style="text-align:center">第${tm.season}期・建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}　来たお店 ${(tm.fac || []).map(id => FACILITIES.find(x => x.id === id).icon).join('') || 'なし'}<br>街は保存された。次は第${tm.season + 1}期から続き！</div>`);
     html += W('最終順位', rk.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;padding:5px 4px;${x.id === s.id ? 'background:#fff1c4;border-radius:8px' : ''}"><div style="font-size:20px;width:26px;text-align:center">${`<span class="rk rk${i}">${i + 1}</span>`}</div>${face(x)}<div style="flex:1;line-height:1.35;min-width:0"><div class="ell"><span class="chip" style="background:${x.color}"></span><b>${esc(x.shop)}</b></div><span class="note ell" style="display:block">${esc(x.name)}・${x.style ? esc(x.style[0]) : ''}・${menu(x.cur).ic}</span></div><div class="${score(x) < 0 ? 'neg' : ''}">${yen(score(x))}</div></div>`).join(''));
     if (Object.keys(st.loans || {}).length) html += W('助っ人の貸し（次の期に返そう）', Object.entries(st.loans).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div style="padding:3px 0;border-bottom:1px dashed #a8703f">${esc(k)} <b>${v}個</b>の貸し</div>`).join(''));
     html += W('各賞', (st.awards || []).map(([a, b, c]) => `<div style="padding:4px 0;border-bottom:1px dashed #a8703f"><div>${a}：<b>${esc(b)}</b></div><div class="note" style="margin:0">${esc(c)}</div>${a.includes('かわいい') ? (G.cuteImg ? `<img src="${G.cuteImg}" style="width:100%;border-radius:10px;border:3px solid #f4a7b9;margin-top:4px">` : '<div class="note">店内を撮影中…</div>') : ''}</div>`).join(''));

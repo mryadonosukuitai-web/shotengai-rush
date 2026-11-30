@@ -41,6 +41,7 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .sndbtn{background:#fff;border:2px solid var(--brown);border-radius:20px;padding:2px 8px;font-size:11px;white-space:nowrap;cursor:pointer;font-family:inherit;color:var(--brown)}
 .growbox{margin:0 0 6px;padding:6px 8px;background:#fff3d6;border:2px solid #e0b25a;border-radius:10px;font-size:13px}.growbox b{font-size:15px;color:#c0632a;margin-right:6px}.growbox span{font-size:12px}.growbox .prog{margin-top:4px}
 .bars{display:flex;align-items:flex-end;gap:4px;height:62px;margin:2px 0 6px}.bars div{flex:1;text-align:center}.bars i{display:block;background:#e0b25a;border-radius:3px 3px 0 0}.bars small{font-size:9px;opacity:.7}
+#dayl.hot{background:#e05a4f;color:#fff;animation:pulse 1s infinite}
 .gnote{margin:8px 2px 0;padding:8px 10px;background:#fff3d6;border:2px dashed #e0b25a;border-radius:10px;font-size:13px;line-height:1.5}
 .sndbtn.off{opacity:.55}
 #sLobby .sndbtn{position:absolute;top:10px;right:10px}
@@ -202,7 +203,7 @@ tr.sum td{border-top:2px solid var(--brown)}
       <div class="grid2"><input id="iCode" maxlength="4" placeholder="コード" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="pbtn" id="bJoin">参加</button></div>
       <div id="lmsg"></div>
     </div></div>
-    <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
+    <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日（じっくりなら16日）。最後の日にいちばん稼いでた人が優勝。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
   </div>
 
   <!-- 待合室 -->
@@ -210,6 +211,7 @@ tr.sum td{border-top:2px solid var(--brown)}
     <div class="logo"><div class="t">待合室</div></div>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
+    <div class="win"><div class="ttl">試合の長さ</div><div class="bd" id="wDays"></div></div>
     <div class="win"><div class="ttl">商店街</div><div class="bd note" id="wStreet"></div></div>
     <div class="win"><div class="ttl">参加しているお店<span id="wCount"></span></div><div class="bd plist" id="wList"></div></div>
     <div id="hostCtl" style="padding:0 10px">
@@ -240,6 +242,6 @@ tr.sum td{border-top:2px solid var(--brown)}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=81"></script>
+<script src="game.js?v=83"></script>
 </body>
 </html>
