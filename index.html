@@ -47,7 +47,19 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 #cash{margin-left:auto;font-size:15px}
 .bar{height:8px;border:2px solid var(--brown);border-radius:6px;background:#fff;overflow:hidden;flex:1}
 .bar i{display:block;height:100%;background:var(--mustard)}
-#hudRow2{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
+#hudRow2{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px}
+#evline{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#quick{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:8;background:var(--cream);border-top:3px solid var(--brown);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px;align-items:center}
+#quick.on{display:flex}
+#quick button{font-family:inherit;border:2px solid var(--brown);border-radius:8px;background:#ffd96b;box-shadow:0 2px 0 var(--brown);padding:6px 0;font-size:14px}
+#quick .qp{font-size:15px;text-align:center;flex:1.3;line-height:1.1}
+#quick .qp small{display:block;font-size:10px;opacity:.75}
+body.quickpad{padding-bottom:70px}
+.rk{display:inline-block;width:24px;height:24px;line-height:21px;border-radius:50%;border:2px solid #8a5a12;background:#e9dcc0;color:#4a2f1b;font-size:13px;text-align:center}
+.rk0{background:radial-gradient(circle at 35% 35%,#fff7b8,#f4c548 50%,#c98a1c)}
+.rk1{background:radial-gradient(circle at 35% 35%,#fff,#cfd6de 50%,#8c96a3)}
+.rk2{background:radial-gradient(circle at 35% 35%,#ffe1c4,#d89a5b 50%,#9a5a28)}
+.ti{height:20px;display:block;margin:0 auto 1px}
 #hudRow2 .bar i{background:#ff8fa3}
 #evline{font-size:12px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* お店の中 */
@@ -61,6 +73,8 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .duelline{color:#7a1f14;font-weight:bold}
 .duelbar{background:#ffe1e1;border:2px solid #c0392b;border-radius:8px;padding:5px 8px;margin-bottom:6px;font-size:12px}
 #tut.top{top:30px;bottom:auto;padding:4px 8px;font-size:12px}
+.fi{height:1.35em;vertical-align:-0.3em;margin-right:2px}
+.mcard .e .fi{height:38px;margin:0}
 .chq{font-size:13px;font-weight:bold}
 .qchip{background:#ffd9c2;border:2px solid #e07a3c;border-radius:8px;padding:5px 8px;margin:4px 0;font-size:12px;cursor:pointer}
 #cele.dark{top:0;bottom:0;left:0;right:0;align-items:center;background:rgba(30,18,8,.62)}
@@ -165,7 +179,7 @@ tr.sum td{border-top:2px solid var(--brown)}
     <div class="logo"><div class="t">商店街ラッシュ</div></div>
     <div class="hero"><img src="assets/hero.jpg" alt=""><div class="cap">シャッター街を、友だち5人でここまで。</div></div>
     <div class="note" style="text-align:center;margin:6px 12px 0">1人1店の店主。<b>稼いで勝つ</b>か、<b>みんなで街を育てる</b>か。<br>友だちの店に<b>客引き・うわさ・差し入れ</b>も。1試合10分。</div>
-    <div class="win"><div class="ttl">🏪 あなたのお店</div><div class="bd">
+    <div class="win"><div class="ttl">あなたのお店</div><div class="bd">
       <label>なまえ</label><input id="iName" maxlength="8" placeholder="たろう">
       <label>お店の名前</label><input id="iShop" maxlength="10" placeholder="たろうベーカリー">
       <label>お店のジャンル</label><div class="gns" id="genres"></div>
@@ -174,22 +188,22 @@ tr.sum td{border-top:2px solid var(--brown)}
       <div class="note" id="meRec"></div>
       <button class="pbtn go" id="bHost">部屋をつくる</button>
     </div></div>
-    <div class="win"><div class="ttl">🔑 友だちの部屋に入る</div><div class="bd">
+    <div class="win"><div class="ttl">友だちの部屋に入る</div><div class="bd">
       <div class="grid2"><input id="iCode" maxlength="4" placeholder="コード" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="pbtn" id="bJoin">参加</button></div>
       <div id="lmsg"></div>
     </div></div>
-    <div class="win"><div class="ttl">📖 あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
+    <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
   </div>
 
   <!-- 待合室 -->
   <div class="screen" id="sWait">
     <div class="logo"><div class="t">待合室</div></div>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
-      <button class="pbtn" id="bShare">📨 友だちを招待（LINEなど）</button></div></div>
-    <div class="win"><div class="ttl">🏘 商店街</div><div class="bd note" id="wStreet"></div></div>
+      <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
+    <div class="win"><div class="ttl">商店街</div><div class="bd note" id="wStreet"></div></div>
     <div class="win"><div class="ttl">参加しているお店<span id="wCount"></span></div><div class="bd plist" id="wList"></div></div>
     <div id="hostCtl" style="padding:0 10px">
-      <button class="pbtn sub" id="bBot">🤖 CPUのお店を足す</button>
+      <button class="pbtn sub" id="bBot">CPUのお店を足す</button>
       <button class="pbtn go" id="bStart">開店！ゲームスタート</button>
     </div>
     <div class="note" id="wWait" style="text-align:center;margin-top:16px">ホストがスタートするのを待ってね</div>
@@ -199,15 +213,15 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div class="screen" id="game">
     <div id="hud">
       <div id="hudRow"><span class="day" id="dayl"></span><div class="bar" id="timebar"><i></i></div><span id="tleft" style="font-size:12px"></span><span class="pill" id="cash"></span></div>
-      <div id="hudRow2"><span>人気</span><div class="bar" id="repbar"><i></i></div><span id="rankl"></span></div>
-      <div id="evline"></div>
+      <div id="hudRow2"><span>人気</span><div class="bar" id="repbar" style="flex:0 0 70px"><i></i></div><div id="evline"></div><span id="rankl" style="display:none"></span></div>
       <div id="orderbar" style="margin:6px -10px -6px"></div>
     </div>
-    <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><div id="cele"><div class="box"><div class="big"><span id="celeIcon"></span><span id="celeBig"></span></div><div class="msg" id="celeMsg"></div></div></div><div id="cook"><div class="cw"><div class="ttl">🧁 仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
+    <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><div id="cele"><div class="box"><div class="big"><span id="celeIcon"></span><span id="celeBig"></span></div><div class="msg" id="celeMsg"></div></div></div><div id="cook"><div class="cw"><div class="ttl">仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
     <div id="msgbar"></div>
     <div id="tut"></div>
     <div id="tabs"></div>
     <div id="panel"></div>
+    <div id="quick"></div>
   </div>
 
   <div class="sheet" id="sheet"><div class="inner" id="sheetIn"></div></div>
@@ -215,6 +229,6 @@ tr.sum td{border-top:2px solid var(--brown)}
   <div id="toast"></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=45"></script>
+<script src="game.js?v=48"></script>
 </body>
 </html>
