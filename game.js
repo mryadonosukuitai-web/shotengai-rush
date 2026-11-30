@@ -360,7 +360,7 @@ class Host {
         O.got += 10; O.by[s.id] = (O.by[s.id] || 0) + 10; if (helper) { this.helpTotal = this.helpTotal || {}; this.helpTotal[s.id] = (this.helpTotal[s.id] || 0) + 10; } this.deliveredTotal = this.deliveredTotal || {}; this.deliveredTotal[s.id] = (this.deliveredTotal[s.id] || 0) + 10;
         if (O.parts.every(p => p.got >= p.need)) {
           this.street.memos = (this.street.memos || 0) + 1;
-          bcast({t:'fireworks', text:`🎆大成功！ ${Object.keys(O.by).map(id => (this.shops.find(y => y.id === +id) || {}).name).filter(Boolean).join('・')}${O.help ? `（🦸${Object.keys(O.help).map(id => (this.shops.find(y => y.id === +id) || {}).name).join('・')}）` : ''}`});
+          bcast({t:'fireworks', text:`🎆大成功！ ${Object.keys(O.by).map(id => (this.shops.find(y => y.id === +id) || {}).name).filter(Boolean).join('・')}${O.help ? `／助っ人：${Object.keys(O.help).map(id => (this.shops.find(y => y.id === +id) || {}).name).join('・')}` : ''}`});
           O.done = true; this.street.bonus = (this.street.bonus || 0) + 3; saveStreet(this.street);
           const gots = [];
           for (const id in O.by) { const x = this.shops.find(y => y.id === +id); if (x) { x.cash += 4000; x.rep = clamp(x.rep + 0.04, 0, 1);
@@ -463,7 +463,7 @@ class Host {
     this.rankPos = Object.fromEntries([...this.shops].sort((a, b) => score(b) - score(a)).map((x, i) => [x.id, i + 1]));
     this.events = []; this.reacts = {};
     this.order = null;
-    if (this.day >= 2 && this.day < DAYS && (this.day === 3 || this.day === 6 || Math.random() < 0.25)) {
+    if (this.day >= 3 && this.day < DAYS && (this.day === 3 || this.day === 6 || Math.random() < 0.25)) {
       const O = pick(ORDERS); const n = this.shops.filter(x => !x.bankrupt).length;
       const live2 = this.shops.filter(x => !x.bankrupt); const present = [...new Set(live2.map(x => catOf(x.cur)))];
       const parts = present.map(c => { const k = live2.filter(x => catOf(x.cur) === c).length; return {c, need:Math.max(20, Math.ceil(k * 15 / 10) * 10), got:0}; });
@@ -946,7 +946,7 @@ const celeQ = [];
 function celebrate(big, icon, msg) {
   if ($('#sheet').classList.contains('on') || $('#cele').classList.contains('on')) { if (celeQ.length < 4) celeQ.push([big, icon, msg, Date.now()]); return; }
   const c = $('#cele');
-  $('#celeBig').textContent = big; if (String(icon).startsWith('<img')) $('#celeIcon').innerHTML = icon; else $('#celeIcon').textContent = icon; c.classList.toggle('huge', big === '大成功！' || String(icon).startsWith('<img')); $('#celeMsg').textContent = msg; if (msg) $('#msgbar').textContent = (String(icon).startsWith('<img') ? '🎁' : icon) + ' ' + msg;
+  $('#celeBig').textContent = big; if (String(icon).startsWith('<img')) $('#celeIcon').innerHTML = icon; else $('#celeIcon').textContent = icon; c.classList.toggle('huge', big === '大成功！' || String(icon).startsWith('<img')); $('#celeMsg').textContent = msg; if (msg && !(big === '大成功！' || String(icon).startsWith('<img'))) $('#msgbar').textContent = icon + ' ' + msg;
   c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
   clearTimeout(celeT); celeT = setTimeout(() => { c.classList.remove('on'); flushCele(); }, c.classList.contains('huge') ? 3000 : 1800);
   if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
@@ -1250,7 +1250,7 @@ function renderSheet() {
           const leaks = [['原価', cogs], ['捨てた仕込み', waste], ['人件費', wage], ['家賃', rent], ['広告・改装・開発など', Math.max(0, other)]].sort((x, y) => y[1] - x[1]);
           const ln = (n, v, c = '') => `<div style="display:flex;justify-content:space-between;${c}"><span>${n}</span><span>${v}</span></div>`;
           html += W('💡 売上ともうけの差', ln('売上', yen(rev)) + ln('− 原価', yen(cogs)) + ln('− 捨てた仕込み', yen(waste)) + ln('− 人件費', yen(wage)) + ln('− 家賃', yen(rent)) + ln('− 広告・改装・開発など', yen(Math.max(0, other))) + ln('＝ 8日間のもうけ', yen(prof), 'font-weight:bold;border-top:2px solid #a8703f;margin-top:3px;padding-top:3px')
-            + `<div class="note" style="margin-top:6px">いちばん大きい出費は「${leaks[0][0]}」。${lost > 0 ? `それとは別に、行列・品切れで<b>${lost}人</b>を逃した（もうけにして約${yen(lostY)}）。` : ''}${lost / Math.max(1, sold + lost) > 0.15 ? '次は<b>スタッフを増やすか、仕込みを多めに</b>。' : waste / rev > 0.05 ? '次は<b>仕込みを少しへらす</b>。' : '次は<b>値段を少し上げて</b>1個のもうけを増やせるか試そう。'}</div>`); }
+            + `<div class="note" style="margin-top:6px">いちばん大きい出費は「${leaks[0][0]}」。${lost > 0 ? `それとは別に、行列・品切れで<b>${lost}人</b>を逃した（1人あたりのもうけは約${yen(Math.round((rev - cogs) / Math.max(1, sold)))}）。全員はさばけないけど、スタッフ1人の日給より多くもうけを取り返せるなら、雇う価値がある。` : ''}${lost / Math.max(1, sold + lost) > 0.15 ? '次は<b>スタッフを増やすか、仕込みを多めに</b>。' : waste / rev > 0.05 ? '次は<b>仕込みを少しへらす</b>。' : '次は<b>値段を少し上げて</b>1個のもうけを増やせるか試そう。'}</div>`); }
         html += `<details class="win" style="padding:0" open><summary class="ttl" style="cursor:pointer">📘 経営の通信簿（本物の飲食店とくらべる）</summary><div class="bd"><table><tr><th></th><th>あなた</th><th>目安</th><th></th></tr>${row('原価率（値段で決まる）', cogs, 25, 35, '25〜35%')}${(() => { const sold = H.reduce((a, h) => a + h.sold, 0), lost = H.reduce((a, h) => a + h.lostQueue + h.lostStock, 0), p = Math.round(lost / Math.max(1, sold + lost) * 100); return `<tr><td>売り逃し率（仕込み・人手で決まる）</td><td>${p}%</td><td>10%以下</td><td>${p > 10 ? '❌' : '⭕'}</td></tr>`; })()}${row('廃棄率（仕込みで決まる）', waste, 0, 5, '5%以下')}${(() => { const sold = H.reduce((a, h) => a + h.sold, 0), lost = H.reduce((a, h) => a + h.lostQueue + h.lostStock, 0), lr = lost / Math.max(1, sold + lost), p = Math.round((cogs + waste + wage) / rev * 100); return `<tr><td>FL比率（原価＋人件費）</td><td>${p}%</td><td>60%以下</td><td>${p > 60 ? '❌' : lr > 0.1 && wage / rev < 0.1 ? '⚠️' : '⭕'}</td></tr>${lr > 0.1 && wage / rev < 0.1 ? '<tr><td colspan=4 class="neg" style="font-size:11px">⚠️ 費用が安いのは人をケチったから。そのぶん売り逃している（開業でいちばん多い失敗）</td></tr>' : ''}`; })()}<tr><td style="opacity:.7">人件費率・家賃（参考）</td><td style="opacity:.7">${Math.round(wage / rev * 100)}%・${Math.round(rent / rev * 100)}%</td><td style="opacity:.7">本物は30%・10%</td><td></td></tr></table><div class="note">⭕目安どおり ❌直したい 🔺低すぎ。採点するのは自分で決めたこと（値段・仕込み・人の数）だけ。ゲームの家賃と日給は本物より安い</div></div></details>`;
       } }
     const terms = collectTerms();
