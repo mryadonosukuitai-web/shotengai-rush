@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商店街ラッシュ ボクセル試作</title>
+<style>
+body{margin:0;background:#1b1d2b;color:#f3ead8;font-family:"Hiragino Maru Gothic ProN",sans-serif}
+h1{font-size:16px;margin:12px 14px 4px}
+.row{display:flex;flex-direction:column;gap:10px;padding:8px 10px}
+.card{background:#262a3d;border-radius:12px;padding:8px}
+.card b{display:block;font-size:13px;margin-bottom:6px}
+.old img{image-rendering:pixelated;background:#cfd8bb;border-radius:8px}
+canvas{display:block;border-radius:8px}
+.btns{display:flex;gap:6px;padding:0 10px 14px;flex-wrap:wrap}
+.btns button{background:#f0a33c;border:0;border-radius:8px;padding:8px 12px;font-family:inherit;font-weight:bold;color:#2b1d0e}
+</style></head><body>
+<h1>ボクセル風の見本（左：いまの絵／右：試作）</h1>
+<div class="row">
+  <div class="card old"><b>いまのお客</b><img src="../assets/c1.png" height="150"></div>
+  <div class="card old"><b>いまのお店</b><img src="../assets/b_bakery.png" height="150"></div>
+</div>
+<div class="row"><div class="card"><b>試作：お客とパン屋（ブロックで組んだ立体・ツヤ・影・光る窓）</b><canvas id="c" width="900" height="720" style="width:100%;max-width:780px"></canvas></div>
+<div class="card"><b>キャラのアップ</b><canvas id="c2" width="440" height="560" style="width:440px;height:560px"></canvas></div></div>
+<div class="btns"><button onclick="mode='walk'">歩く</button><button onclick="mode='joy'">喜ぶ</button><button onclick="mode='sit'">座って食べる</button><button onclick="night=!night;bake()">昼／夜</button></div>
+<script>
+// ===== ブロック（ボクセル）を斜め上から描く小さな仕組み =====
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const W = cv.width, H = cv.height, C30 = Math.cos(Math.PI / 6);
+let S = 7, mode = 'walk', night = false; const SHOP_S = 12, OX = 470, OY = 250;
+const cv2 = document.getElementById('c2'), g2 = cv2.getContext('2d');
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgb = (c, f, add = 0) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * f + add)))).join(',')})`;
+function P(x, y, z, ox, oy) { return [ox + (x - z) * C30 * S, oy + (x + z) * 0.5 * S - y * S]; }
+function quad(ctx, pts, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.fill(); }
+// v = {x,y,z,c:[r,g,b],e:発光, n:ざらつき}
+function drawVox(ctx, list, ox, oy, has, light) {
+  list.sort((a, b) => (a.x + a.z) - (b.x + b.z) || a.y - b.y || a.x - b.x);
+  const L = light || {top:1.08, left:0.84, right:0.62};
+  for (const v of list) {
+    const {x, y, z} = v, p = (a, b, c) => P(a, b, c, ox, oy), k = v.n || 1, c = v.c;
+    const nb = (dx, dy, dz) => has && has(Math.round(x) + dx, Math.round(y) + dy, Math.round(z) + dz);
+    const ao = has ? (nb(0, 1, 0) ? 0 : 1) : 1;
+    if (v.e) { // 光るブロック
+      if (!nb(0, 1, 0)) quad(ctx, [p(x, y + 1, z), p(x + 1, y + 1, z), p(x + 1, y + 1, z + 1), p(x, y + 1, z + 1)], rgb(c, 1.15));
+      if (!nb(0, 0, 1)) quad(ctx, [p(x, y, z + 1), p(x + 1, y, z + 1), p(x + 1, y + 1, z + 1), p(x, y + 1, z + 1)], rgb(c, 1.05));
+      if (!nb(1, 0, 0)) quad(ctx, [p(x + 1, y, z), p(x + 1, y, z + 1), p(x + 1, y + 1, z + 1), p(x + 1, y + 1, z)], rgb(c, 0.95));
+      continue;
+    }
+    if (!nb(0, 1, 0)) { // 上の面：ツヤのグラデーション
+      const a = p(x, y + 1, z), b = p(x + 1, y + 1, z + 1);
+      const gr = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); gr.addColorStop(0, rgb(c, L.top * k, 38)); gr.addColorStop(1, rgb(c, L.top * k * 0.96));
+      quad(ctx, [p(x, y + 1, z), p(x + 1, y + 1, z), p(x + 1, y + 1, z + 1), p(x, y + 1, z + 1)], gr);
+      if (S >= 6) { const q = p(x + 0.22, y + 1, z + 0.22); ctx.fillStyle = 'rgba(255,255,255,.32)'; ctx.fillRect(q[0] - S * 0.18, q[1], S * 0.36, S * 0.16); }
+    }
+    if (!nb(0, 0, 1)) { // 左手前の面
+      const dark = has && nb(0, 1, 1) ? 0.86 : 1;
+      quad(ctx, [p(x, y, z + 1), p(x + 1, y, z + 1), p(x + 1, y + 1, z + 1), p(x, y + 1, z + 1)], rgb(c, L.left * k * dark));
+      if (!nb(0, 1, 0)) { const q = [p(x, y + 1, z + 1), p(x + 1, y + 1, z + 1)]; ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1] + .5); ctx.lineTo(q[1][0], q[1][1] + .5); ctx.stroke(); }
+    }
+    if (!nb(1, 0, 0)) { // 右手前の面（影側）
+      const dark = has && nb(1, 1, 0) ? 0.86 : 1;
+      quad(ctx, [p(x + 1, y, z), p(x + 1, y, z + 1), p(x + 1, y + 1, z + 1), p(x + 1, y + 1, z)], rgb(c, L.right * k * dark));
+      if (S >= 6) { const a = p(x + 1, y, z + 1), b = p(x + 1, y + 1, z + 1); ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    }
+  }
+}
+// 箱を詰める
+function box(out, x0, x1, y0, y1, z0, z1, col, extra) { const c = hex(col); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) out.push(Object.assign({x, y, z, c, n:0.93 + Math.random() * 0.12}, extra || {})); return out; }
+const shell = arr => { const m = new Map(arr.map(v => [v.x + ',' + v.y + ',' + v.z, v])); return arr.filter(v => !(m.has((v.x + 1) + ',' + v.y + ',' + v.z) && m.has(v.x + ',' + (v.y + 1) + ',' + v.z) && m.has(v.x + ',' + v.y + ',' + (v.z + 1)) && m.has((v.x - 1) + ',' + v.y + ',' + v.z) && m.has(v.x + ',' + v.y + ',' + (v.z - 1)) && m.has(v.x + ',' + (v.y - 1) + ',' + v.z))); };
+
+// ===== お店（パン屋） =====
+let shopCanvas = null, glows = [];
+function buildShop() {
+  const V = [];
+  // 石だたみ
+  for (let x = -4; x <= 25; x++) for (let z = -3; z <= 22; z++) { const st = (x + z) % 2 ? '#b9ad99' : '#a99e8a'; V.push({x, y:-1, z, c:hex(st), n:0.9 + Math.random() * 0.18}); }
+  // 壁（しっくい＋下はレンガ）
+  for (let x = 0; x <= 21; x++) for (let y = 0; y <= 16; y++) for (let z = 0; z <= 14; z++) {
+    const edge = x === 0 || x === 21 || z === 0 || z === 14; if (!edge) continue;
+    const brick = y <= 2; const col = brick ? ((x + y + z) % 3 ? '#b5553c' : '#a24a33') : '#f1e2c4';
+    V.push({x, y, z, c:hex(col), n:0.92 + Math.random() * 0.12});
+  }
+  const front = (x0, x1, y0, y1, col, extra) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const i = V.findIndex(v => v.x === x && v.y === y && v.z === 14); if (i >= 0) V.splice(i, 1); V.push(Object.assign({x, y, z:14, c:hex(col), n:1}, extra || {})); } };
+  const side = (z0, z1, y0, y1, col, extra) => { for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) { const i = V.findIndex(v => v.x === 21 && v.y === y && v.z === z); if (i >= 0) V.splice(i, 1); V.push(Object.assign({x:21, y, z, c:hex(col), n:1}, extra || {})); } };
+  // 窓（木枠＋光るガラス）とドア
+  front(1, 8, 3, 9, '#7a4a24'); front(2, 7, 4, 8, '#ffd27a', {e:1, glow:1});
+  front(13, 20, 3, 9, '#7a4a24'); front(14, 19, 4, 8, '#ffd27a', {e:1, glow:1});
+  front(9, 12, 0, 8, '#5a3519'); front(10, 11, 5, 7, '#ffe6a8', {e:1, glow:1}); front(12, 12, 3, 3, '#f4c548');
+  side(3, 11, 4, 9, '#7a4a24'); side(4, 10, 5, 8, '#ffd27a', {e:1, glow:1});
+  // 窓辺のパン
+  for (const [x, c] of [[3, '#d9902f'], [5, '#c97a24'], [15, '#e0a84a'], [18, '#d9902f']]) V.push({x, y:4, z:15, c:hex(c), n:1});
+  // 日よけ（赤白のしま）
+  for (let x = -1; x <= 22; x++) { const col = Math.floor((x + 1) / 2) % 2 ? '#f4efe6' : '#d9453a'; V.push({x, y:11, z:15, c:hex(col), n:1}); V.push({x, y:10, z:16, c:hex(col), n:0.95}); V.push({x, y:9, z:17, c:hex(col), n:0.9}); }
+  // 看板
+  box(V, 5, 16, 12, 15, 15, 15, '#8a5a2b'); for (let x = 5; x <= 16; x++) { V.push({x, y:16, z:15, c:hex('#f4c548'), n:1}); }
+  for (const [x, y] of [[8, 13], [9, 13], [9, 14], [10, 14], [11, 14], [11, 13], [12, 13], [13, 13]]) V.push({x, y, z:16, c:hex('#e8b060'), n:1});
+  // 屋根（張り出し）と煙突
+  box(V, -1, 22, 17, 17, -1, 15, '#6a4b3a'); box(V, 0, 21, 18, 18, 0, 14, '#5b3f31'); box(V, 16, 18, 19, 22, 3, 5, '#9a4b38');
+  // 植木
+  box(V, -3, -2, 0, 1, 15, 16, '#8a5a2b'); box(V, -3, -2, 2, 4, 15, 16, '#4d9a4a'); box(V, 23, 24, 0, 1, 15, 16, '#8a5a2b'); box(V, 23, 24, 2, 4, 15, 16, '#5aa856');
+  return V;
+}
+let SHOP = buildShop();
+function bake() {
+  S = SHOP_S; shopCanvas = document.createElement('canvas'); shopCanvas.width = W; shopCanvas.height = H;
+  const c = shopCanvas.getContext('2d');
+  const sky = c.createLinearGradient(0, 0, 0, H); if (night) { sky.addColorStop(0, '#141a3a'); sky.addColorStop(1, '#3b2c55'); } else { sky.addColorStop(0, '#9fd3f2'); sky.addColorStop(1, '#e9f3d6'); }
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  const set = new Set(SHOP.map(v => v.x + ',' + v.y + ',' + v.z));
+  const L = night ? {top:0.62, left:0.5, right:0.38} : null;
+  drawVox(c, SHOP.slice(), OX, OY, (x, y, z) => set.has(x + ',' + y + ',' + z), L);
+  // 光のにじみ（窓・ドア）
+  glows = SHOP.filter(v => v.glow).map(v => P(v.x + 0.5, v.y + 0.5, v.z + 1, OX, OY));
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (const [x, y] of glows) { const r = night ? 26 : 12; const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, night ? 'rgba(255,200,110,.20)' : 'rgba(255,220,150,.07)'); gr.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  if (night) { const [fx, fy] = P(11, 0, 20, OX, OY); const gr = c.createRadialGradient(fx, fy, 0, fx, fy, 170); gr.addColorStop(0, 'rgba(255,190,100,.28)'); gr.addColorStop(1, 'rgba(255,190,100,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); }
+  c.restore();
+}
+
+// ===== お客（ブロックの人） =====
+function part(x0, x1, y0, y1, z0, z1, col) { return box([], x0, x1, y0, y1, z0, z1, col); }
+const SKIN = '#f6d2b0', HAIR = '#8a5230', HAIR2 = '#6e3f24', TOP = '#f3e6c8', SKIRT = '#6b8f4e', SHOE = '#7a4a24', SOCK = '#ffffff';
+const person = (() => {
+  // ゲームのお客（ポニーテールの女の子）をブロックで組んだもの
+  const legL = part(1, 2, 0, 4, 0, 2, SKIN).concat(part(1, 2, 0, 1, 0, 2, SOCK), part(1, 2, 0, 0, 0, 3, SHOE));
+  const legR = part(4, 5, 0, 4, 0, 2, SKIN).concat(part(4, 5, 0, 1, 0, 2, SOCK), part(4, 5, 0, 0, 0, 3, SHOE));
+  const body = part(0, 6, 9, 12, 0, 2, TOP).concat(part(-1, 7, 5, 8, -1, 3, SKIRT));
+  for (const v of body) { if (v.y === 8 && v.c[0] === hex(SKIRT)[0]) v.c = hex('#5a7a40'); if (v.y === 5) v.c = hex('#57753d'); if (v.y === 12 && (v.x === 2 || v.x === 4) && v.z === 2) v.c = hex('#e8c060'); }
+  const armL = part(-2, -1, 8, 12, 0, 2, TOP).concat(part(-2, -1, 7, 7, 0, 2, SKIN));
+  const armR = part(7, 8, 8, 12, 0, 2, TOP).concat(part(7, 8, 7, 7, 0, 2, SKIN));
+  const head = part(-1, 7, 13, 21, -3, 5, SKIN);
+  for (const v of head) {
+    const back = v.z <= -1, top = v.y >= 20, side = (v.x === -1 || v.x === 7) && v.y >= 15 && v.z <= 3;
+    if (top || back || side || (v.y >= 19 && v.z <= 4)) v.c = hex(HAIR);
+    if (v.z === 5 && v.y >= 19) v.c = hex(HAIR); // 前髪
+    if (v.z === 5 && v.y === 18 && (v.x === -1 || v.x === 0 || v.x === 6 || v.x === 7)) v.c = hex(HAIR);
+    if (v.z === 5) { // 顔：大きめの目・ほっぺ
+      if ((v.x === 0 || v.x === 1 || v.x === 5 || v.x === 6) && v.y >= 15 && v.y <= 17) v.c = hex('#3a2a2e');
+      if ((v.x === 1 || v.x === 6) && v.y === 17) v.c = hex('#ffffff');
+      if ((v.x === 0 || v.x === 5) && v.y === 15) v.c = hex('#6a4a5a');
+      if ((v.x === -1 || v.x === 7) && v.y === 14) v.c = hex('#f4a0a0');
+    }
+  }
+  // ポニーテールとリボン
+  const tail = part(2, 4, 18, 22, -5, -4, HAIR2).concat(part(2, 4, 14, 17, -6, -5, HAIR), part(2, 4, 21, 22, -4, -4, '#e05a4f'));
+  return {legL:shell(legL), legR:shell(legR), body:shell(body), armL:shell(armL), armR:shell(armR), head:shell(head).concat(tail)};
+})();
+const mouth = (open) => open ? [{x:2, y:13.6, z:5.05, c:hex('#a8323a')}, {x:3, y:13.6, z:5.05, c:hex('#a8323a')}, {x:4, y:13.6, z:5.05, c:hex('#a8323a')}, {x:3, y:13.1, z:5.05, c:hex('#f07a8a')}] : [{x:3, y:13.8, z:5.05, c:hex('#b4505a')}];
+function rot(list, ang, py, pz, dy = 0, dx = 0, dz = 0) { const c = Math.cos(ang), s = Math.sin(ang); return list.map(v => { const y = v.y - py, z = v.z - pz; return {x:v.x + dx, y:py + y * c - z * s + dy, z:pz + y * s + z * c + dz, c:v.c, n:v.n}; }); }
+let t = 0;
+function frame(now) {
+  t = now / 1000;
+  S = SHOP_S; g.drawImage(shopCanvas, 0, 0);
+  let sw = 0, bob = 0, armUp = 0, sit = 0, open = false;
+  if (mode === 'walk') { sw = Math.sin(t * 7) * 0.55; bob = Math.abs(Math.sin(t * 7)) * 0.5; }
+  if (mode === 'joy') { const j = Math.max(0, Math.sin(t * 6)); bob = j * 4; armUp = 2.4 + Math.sin(t * 12) * 0.25; open = true; }
+  if (mode === 'sit') { sit = 1; open = Math.sin(t * 4) > 0.3; }
+  const zWalk = mode === 'walk' ? ((t * 3) % 26) - 4 : 8;
+  const parts = [];
+  const lift = bob - sit * 3;
+  parts.push(...rot(person.legL, sit ? -1.4 : sw, 5, 1, lift), ...rot(person.legR, sit ? -1.4 : -sw, 5, 1, lift));
+  parts.push(...rot(person.body, 0, 0, 0, lift));
+  const aL = armUp ? -armUp : (sit ? -0.9 + Math.sin(t * 4) * 0.4 : -sw), aR = armUp ? -armUp : (sit ? -0.6 : sw);
+  parts.push(...rot(person.armL, aL, 12, 1, lift), ...rot(person.armR, aR, 12, 1, lift));
+  parts.push(...rot(person.head, mode === 'sit' ? 0.08 : 0, 13, 1, lift), ...rot(mouth(open), 0, 13, 1, lift));
+  if (sit) { parts.push(...box([], -2, 8, 2, 3, 3, 8, '#8a5a2b').map(v => Object.assign(v, {y:v.y - 1}))); parts.push({x:2, y:4, z:6, c:hex('#e8b060'), n:1}, {x:3, y:4, z:6, c:hex('#d9902f'), n:1}); }
+  // 位置（お店の前を歩く）
+  const ox = 250 + (2 - 18) * C30 * S + 0, oy = 175;
+  const pz = 19;
+  const placed = parts.map(v => ({x:v.x * 0.5 + (mode === 'walk' ? zWalk : 6), y:v.y * 0.5, z:v.z * 0.5 + pz, c:v.c, n:v.n}));
+  // 影
+  const [sx, sy] = P((mode === 'walk' ? zWalk : 6) + 1.8, 0, pz + 0.8, OX, OY);
+  g.fillStyle = night ? 'rgba(0,0,0,.35)' : 'rgba(40,30,20,.28)'; g.beginPath(); g.ellipse(sx, sy, 18 - bob * 1.2, 7 - bob * 0.4, 0, 0, 7); g.fill();
+  const S0 = S; S = S * 0.5 * 2; // 人は少し細かいブロックで
+  drawVoxScaled(placed, night);
+  S = S0;
+  // ランクアップ風のきらきら（喜ぶとき）
+  if (mode === 'joy') { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 10; i++) { const a = t * 2 + i, r = 40 + (i % 3) * 12; const [cx, cy] = P((6) + 2, 12 + bob * 0.5, pz + 1, OX, OY); g.fillStyle = `rgba(255,${200 + i * 5},120,${0.5 + 0.5 * Math.sin(t * 8 + i)})`; g.fillRect(cx + Math.cos(a) * r, cy - 40 + Math.sin(a) * r * 0.5, 3, 3); } g.restore(); }
+  closeUp(parts, bob, night);
+  requestAnimationFrame(frame);
+}
+function closeUp(parts, bob, nt) {
+  const sky = g2.createLinearGradient(0, 0, 0, 560); if (nt) { sky.addColorStop(0, '#141a3a'); sky.addColorStop(1, '#3b2c55'); } else { sky.addColorStop(0, '#bfe3f7'); sky.addColorStop(1, '#f1ecd8'); } g2.fillStyle = sky; g2.fillRect(0, 0, 440, 560);
+  const s0 = S; S = 15; const ox = 220 - 3 * C30 * S, oy = 420;
+  const fl = []; for (let x = -4; x <= 10; x++) for (let z = -4; z <= 9; z++) fl.push({x, y:-1, z, c:hex((x + z) % 2 ? '#c8bca6' : '#b8ad97'), n:0.92 + ((x * 7 + z * 3) % 5) * 0.03});
+  const fs = new Set(fl.map(v => v.x + ',' + v.y + ',' + v.z)); drawVox(g2, fl, ox, oy, (x, y, z) => fs.has(x + ',' + y + ',' + z), nt ? {top:0.6, left:0.5, right:0.4} : null);
+  const [sx, sy] = P(3.5, 0, 1.5, ox, oy); g2.fillStyle = 'rgba(40,30,20,.3)'; g2.beginPath(); g2.ellipse(sx, sy, 70 - bob * 4, 26 - bob, 0, 0, 7); g2.fill();
+  const s1 = S; S = S / 2; drawVox(g2, parts.map(v => ({x:v.x, y:v.y, z:v.z, c:v.c, n:v.n})), ox, oy, null, nt ? {top:0.85, left:0.66, right:0.5} : null); S = s0;
+}
+function drawVoxScaled(list, nt) {
+  // 人は0.5ブロック単位：座標を2倍にして描く
+  const L = nt ? {top:0.8, left:0.62, right:0.46} : null;
+  const ox = OX, oy = OY;
+  const scaled = list.map(v => ({x:v.x, y:v.y, z:v.z, c:v.c, n:v.n}));
+  const s0 = S; S = s0 / 2;
+  drawVox(g, scaled.map(v => ({x:v.x * 2, y:v.y * 2, z:v.z * 2, c:v.c, n:v.n})), ox, oy, null, L);
+  S = s0;
+  if (nt) { // 夜は店の明かりが人の正面に当たる
+    g.save(); g.globalCompositeOperation = 'lighter'; const [cx, cy] = P(list[0].x + 2, 5, list[0].z + 2, ox, oy); const gr = g.createRadialGradient(cx, cy, 0, cx, cy, 60); gr.addColorStop(0, 'rgba(255,180,90,.18)'); gr.addColorStop(1, 'rgba(255,180,90,0)'); g.fillStyle = gr; g.fillRect(cx - 60, cy - 60, 120, 120); g.restore(); }
+}
+bake(); requestAnimationFrame(frame);
+</script></body></html>
