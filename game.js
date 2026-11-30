@@ -760,15 +760,16 @@ function devGo() { if (devPick.length === 2) { toHost({t:'act', a:'dev', x:devPi
 
 // ===== お店の中（斜め見下ろしのドット絵） =====
 const cv = $('#room'), ctx = cv.getContext('2d');
-const buf = document.createElement('canvas'), bx = buf.getContext('2d');
+const buf = document.createElement('canvas'); let bx = buf.getContext('2d'), HB = 16, POP_AT = [2.3, 2.3];
 let CW = 360, SC = 2, LW = 180, DPR = 1;
-const LH = 160, N = 7, WH = 52;
+let LH = 160; const N = 7, WH = 52;
 let TW = 22, TH = 11, OX = 94, OY = 66;
 function resize() {
   DPR = Math.min(2, devicePixelRatio || 1);
   CW = cv.clientWidth || Math.min(innerWidth, 480);
   SC = 2;
   LW = Math.ceil(CW / SC);
+  if (typeof ART !== 'undefined' && ART.ready) LH = Math.ceil(1200 * LW / 1254);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
   cv.style.height = LH * SC + 'px';
@@ -831,21 +832,23 @@ function person(gx, gy, o) {
   }
 }
 // お店の中の決まった場所
-const DOOR_OUT = [-1.2, 5.3], DOOR_IN = [0.4, 5.3];
-const QSPOT = i => i < 4 ? [3.6 - i * 0.8, 3.5] : [0.9 + ((i - 4) % 3) * 0.55, 3.9 + Math.floor((i - 4) / 3) * 0.55];
+const DOOR_OUT_OLD = [-1.2, 5.3], DOOR_IN_OLD = [0.4, 5.3];
+const doorOut = () => ART.ready ? ART_SPOTS.door[0] : DOOR_OUT_OLD, doorIn = () => ART.ready ? ART_SPOTS.door[1] : DOOR_IN_OLD;
+const QSPOT = i => ART.ready ? ART_SPOTS.queue[Math.min(i, ART_SPOTS.queue.length - 1)] : i < 4 ? [3.6 - i * 0.8, 3.5] : [0.9 + ((i - 4) % 3) * 0.55, 3.9 + Math.floor((i - 4) / 3) * 0.55];
 const TABLES = [[4.6, 4.6], [2.2, 5.3], [5.2, 2.9]];
 function nTables(reno) { return Math.min(3, 1 + Math.floor(reno / 2)); }
-function seatsFor(reno) { const out = []; TABLES.slice(0, nTables(reno)).forEach(([tx, ty]) => { out.push([tx + 0.25, ty + 1.2], [tx + 1.2, ty + 0.25]); }); return out; }
+function seatsFor(reno) { if (ART.ready) return artSeats(reno); const out = []; TABLES.slice(0, nTables(reno)).forEach(([tx, ty]) => { out.push([tx + 0.25, ty + 1.2], [tx + 1.2, ty + 0.25]); }); return out; }
 const STAFF_SPOT = [[2.7, 1.6], [3.7, 1.6], [1.9, 1.5], [4.6, 1.5]];
 let agents = [], pops = [], bubbles = [], animTime = 0, seatTaken = new Set();
 const SAY_OK = ['おいしい！', 'うまっ', 'また来る♪', 'しあわせ〜', '最高！'];
 const SAY_PRICEY = ['ちょっと高い…', 'お財布が…'];
+function freeLook() { const used = new Set(agents.map(a => a.img)); const free = []; for (let i = 1; i <= 8; i++) if (!used.has('c' + i)) free.push('c' + i); return free.length ? pick(free) : 'c' + rnd(1, 8); }
 function newAgent() {
-  return {x:DOOR_OUT[0], y:DOOR_OUT[1] + (Math.random() - 0.5) * 0.4, st:'enter', path:[DOOR_IN], seed:Math.random() * 10,
-    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), long:Math.random() < 0.4, t:0, seat:null};
+  return {x:doorOut()[0], y:doorOut()[1] + (Math.random() - 0.5) * 0.4, st:'enter', path:[doorIn()], seed:Math.random() * 10,
+    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), long:Math.random() < 0.4, img:freeLook(), t:0, seat:null};
 }
-function say(a, text, sec = 1.8) { bubbles.push({a, text, t:sec}); }
-function leave(a, text) { if (a.seat) { seatTaken.delete(a.seat.join()); a.seat = null; } a.st = 'leave'; a.path = [DOOR_IN, DOOR_OUT]; if (text) say(a, text, 1.6); }
+function say(a, text, sec = 1.8) { if (bubbles.some(b => b.t > 0 && b.text === text)) text = pick(SAY_OK.filter(t => !bubbles.some(b => b.t > 0 && b.text === t))) || text; bubbles.push({a, text, t:sec}); }
+function leave(a, text) { if (a.seat) { seatTaken.delete(a.seat.join()); a.seat = null; } a.st = 'leave'; a.path = [doorIn(), doorOut()]; if (text) say(a, text, 1.6); }
 function animDiff(prev, st) {
   if (!prev || prev.ph !== 'day' || st.ph !== 'day') {
     if (st.ph !== 'day') for (const a of agents) if (a.st === 'queue' || a.st === 'enter') leave(a);
@@ -854,12 +857,12 @@ function animDiff(prev, st) {
   const s = st.shops.find(x => x.id === G.myShop), p = prev.shops.find(x => x.id === G.myShop); if (!s || !p) return;
   if (s.stock > p.stock) bakeT = 2.2;
   const nCust = Math.min(4, s.d.cust - p.d.cust), nSold = s.d.sold - p.d.sold, nStock = s.d.lostStock - p.d.lostStock, nLostQ = s.d.lostQueue - p.d.lostQueue;
-  for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < 16) agents.push(newAgent());
-  for (let k = 0; k < Math.min(2, nLostQ); k++) { const a = newAgent(); a.st = 'peek'; a.path = [DOOR_IN]; agents.push(a); }
+  for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < (ART.ready ? 6 : 16)) agents.push(newAgent());
+  for (let k = 0; k < Math.min(2, nLostQ); k++) { const a = newAgent(); a.st = 'peek'; a.path = [doorIn()]; agents.push(a); }
   const queued = () => agents.filter(a => a.st === 'queue' || a.st === 'enter');
   for (let k = 0; k < nSold; k++) {
     const a = queued()[0];
-    pops.push({gx:2.3, gy:2.3, t:-k * 0.3, text:'+' + yen(s.price)});
+    pops.push({gx:POP_AT[0], gy:POP_AT[1], t:-k * 0.3, text:'+' + yen(s.price)});
     if (!a) continue;
     const seat = seatsFor(s.reno).find(q => !seatTaken.has(q.join()));
     const mi = menu(s.cur);
@@ -874,7 +877,8 @@ function animDiff(prev, st) {
 let staffAgents = [];
 function syncStaff(s) {
   const n = 1 + s.staff.length;
-  while (staffAgents.length < n) { const i = staffAgents.length; staffAgents.push({x:STAFF_SPOT[i][0], y:STAFF_SPOT[i][1], seed:i * 3, cloth:i ? '#8d6e63' : s.color, skin:SKIN[i % 3], hair:HAIR[(i + 2) % 5], apron:true, cap:i ? s.color : null, owner:!i}); }
+  const SP_ = ART.ready ? ART_SPOTS.staff : STAFF_SPOT;
+  while (staffAgents.length < n) { const i = staffAgents.length; staffAgents.push({img:'s' + (i + 1), x:SP_[i][0], y:SP_[i][1], seed:i * 3, cloth:i ? '#8d6e63' : s.color, skin:SKIN[i % 3], hair:HAIR[(i + 2) % 5], apron:true, cap:i ? s.color : null, owner:!i}); }
   staffAgents.length = n;
 }
 function moveAgents(dt) {
@@ -1042,6 +1046,8 @@ function drawPlant(gx, gy, big) {
   ell(x, y - 14 * g, 7 * g, 6 * g, '#3f8a45'); ell(x - 3, y - 17 * g, 4 * g, 4 * g, '#5fae5a'); ell(x + 3, y - 12 * g, 4 * g, 3 * g, '#5fae5a'); ell(x - 1, y - 19 * g, 2 * g, 2 * g, '#86cf6e');
 }
 function drawRoom(dt) {
+  if (ART.ready) { HB = 22; POP_AT = [1.6, 3.6]; return drawRoomArt(dt); }
+  bx = buf.getContext('2d'); HB = 16; POP_AT = [2.3, 2.3];
   if (Math.abs((cv.clientWidth || CW) - CW) > 1) resize();
   const st = G.st, s = me(); if (!s) return;
   animTime += dt; if (bakeT > 0) bakeT -= dt;
@@ -1075,6 +1081,9 @@ function drawRoom(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(buf, 0, 0, LW, LH, 0, 0, LW * SC * DPR, LH * SC * DPR);
   ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
+  drawOverlays(dt, s, st, open, [iso(3.1, 0)[0], iso(3.1, 0)[1] - 34], iso(0, 5.25), iso(3.7, 2.5), iso(4.7, 3.2));
+}
+function drawOverlays(dt, s, st, open, pc, door, soldAt, priceAt) {
   const font = px => `${px}px "DotGothic16","Hiragino Sans",sans-serif`;
   ctx.textAlign = 'center';
   // 看板
@@ -1083,10 +1092,10 @@ function drawRoom(dt) {
   ctx.fillStyle = '#fff3b0'; ctx.fillRect(LW / 2 - tw / 2, 3, tw, 2);
   ctx.fillStyle = '#4a2f1b'; ctx.fillText(s.shop, LW / 2, 12);
   // ポスターの中身
-  const pc = iso(3.1, 0); ctx.font = font(13); ctx.fillText(menu(s.cur).emoji, pc[0], pc[1] - 34);
+  ctx.font = font(13); ctx.fillText(menu(s.cur).emoji, pc[0], pc[1]);
   ctx.font = font(6);
-  if (s.stock === 0 && open) { const [x, y] = iso(3.7, 2.5); ctx.fillStyle = '#e05a4f'; ctx.fillRect(x - 15, y - 34, 30, 9); ctx.fillStyle = '#fff'; ctx.fillText('品切れ', x, y - 27.5); }
-  if (!open) { const [x, y] = iso(0, 5.25); ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 15, y - 44, 30, 9); ctx.fillStyle = '#ffd96b'; ctx.fillText('準備中', x, y - 37.5); }
+  if (s.stock === 0 && open) { const [x, y] = soldAt; ctx.fillStyle = '#e05a4f'; ctx.fillRect(x - 15, y - 34, 30, 9); ctx.fillStyle = '#fff'; ctx.fillText('品切れ', x, y - 27.5); }
+  if (!open) { const [x, y] = door; ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 15, y - 44, 30, 9); ctx.fillStyle = '#ffd96b'; ctx.fillText('準備中', x, y - 37.5); }
   if (st.fest.active) { ctx.fillStyle = '#e05a4f'; ctx.font = font(6); ctx.fillText('🏮 まつり開催中 🏮', LW / 2, 24); }
   // ふきだし
   ctx.font = font(6);
@@ -1096,8 +1105,8 @@ function drawRoom(dt) {
     const a = b.a; const [x0, y] = iso(a.x, a.y);
     const w = ctx.measureText(b.text).width + 8;
     const x = clamp(x0, w / 2 + 2, LW - w / 2 - 2);
-    let yy = y - (a.st === 'eat' ? 14 : 16) - 16;
-    for (const o of agents.concat(staffAgents)) { if (o === a) continue; const [hx, hy] = iso(o.x, o.y); const top = hy - (o.st === 'eat' ? 14 : 17); if (Math.abs(hx - x) < w / 2 + 5 && yy + 14 > top && yy < top + 8) yy = top - 15; }
+    let yy = y - (a.st === 'eat' ? HB * 0.8 : HB) - 16;
+    for (const o of agents.concat(staffAgents)) { if (o === a) continue; const [hx, hy] = iso(o.x, o.y); const top = hy - (o.st === 'eat' ? HB * 0.8 : HB + 1); if (Math.abs(hx - x) < w / 2 + 5 && yy + 14 > top && yy < top + 8) yy = top - 15; }
     for (const q of placed) if (Math.abs(q[0] - x) < (w + q[2]) / 2 && Math.abs(q[1] - yy) < 12) yy = q[1] - 13;
     placed.push([x, yy, w]);
     ctx.globalAlpha = Math.min(1, b.t * 3);
@@ -1120,16 +1129,127 @@ function drawRoom(dt) {
   }
   pops = pops.filter(p => p.t < 1.1);
   // 値札（いちばん手前）
-  const tg = iso(4.7, 3.2); ctx.font = font(6);
+  const tg = priceAt; ctx.font = font(6);
   const pt = yen(s.price); const pw = ctx.measureText(pt).width + 6;
   ctx.fillStyle = '#4a2f1b'; ctx.fillRect(tg[0] - pw / 2 - 1, tg[1] - 4, pw + 2, 9); ctx.fillStyle = '#fff'; ctx.fillRect(tg[0] - pw / 2, tg[1] - 3, pw, 7);
   ctx.fillStyle = '#4a2f1b'; ctx.fillText(pt, tg[0], tg[1] + 2.5);
 }
+// ===== ChatGPTで描いた素材を使う描画 =====
+const ART = {ready:false, img:{}};
+(function loadArt() {
+  const names = ['room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
+    'c1.png', 'c2.png', 'c3.png', 'c4.png', 'c5.png', 'c6.png', 'c7.png', 'c8.png', 's1.png', 's2.png', 's3.png', 's4.png'];
+  let left = names.length;
+  for (const n of names) {
+    const im = new Image();
+    im.onload = () => { if (--left === 0) { ART.ready = true; staffAgents = []; agents = []; resize(); } };
+    im.onerror = () => { left = -999; };
+    im.src = 'assets/' + n;
+    ART.img[n.split('.')[0]] = im;
+  }
+})();
+// 背景画像の床の角（元画像1254pxでの位置）：奥(627,536) 右(1187,822) 左(72,815) 手前(627,1128)
+function artLayout() {
+  const k = LW / 1254;
+  TW = 160 * k; TH = 81.7 * k; OX = 627 * k; OY = 536 * k;
+  return k;
+}
+// 部屋の中の配置（ChatGPTの家具の向きに合わせた）
+const ART_SPOTS = {
+  door: [[-1.0, 5.05], [0.5, 5.05]],
+  queue: [[2.45, 2.7], [2.85, 3.6], [3.25, 4.5], [3.65, 5.4], [4.05, 6.3]],
+  staff: [[1.05, 4.0], [0.5, 2.3], [0.5, 1.6], [1.45, 0.7]],
+  tables: [[4.7, 1.7], [5.5, 3.9], [1.8, 5.9]],
+};
+function artSeats(reno) { const out = []; ART_SPOTS.tables.slice(0, nTables(reno)).forEach(([tx, ty]) => out.push([tx - 0.1, ty + 0.85], [tx + 0.85, ty - 0.1])); return out; }
+function drawImg(name, x, y, w, flip) {
+  const im = ART.img[name]; const h = w * im.naturalHeight / im.naturalWidth;
+  if (flip) { ctx.save(); ctx.translate(x + w / 2, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, y, w, h); ctx.restore(); }
+  else ctx.drawImage(im, x - w / 2, y, w, h);
+  return h;
+}
+// 足元(gx,gy)に、下端をそろえて置く
+function placeImg(name, gx, gy, w, lift = 0, flip = false) {
+  const im = ART.img[name]; const [x, y] = iso(gx, gy); const h = w * im.naturalHeight / im.naturalWidth;
+  drawImg(name, x, y - h - lift, w, flip);
+  return h;
+}
+function drawRoomArt(dt) {
+  if (Math.abs((cv.clientWidth || CW) - CW) > 1) resize();
+  const st = G.st, s = me(); if (!s) return;
+  animTime += dt; if (bakeT > 0) bakeT -= dt;
+  syncStaff(s); moveAgents(dt);
+  const open = st.ph === 'day';
+  const k = artLayout();
+  ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#d3dabd'; ctx.fillRect(0, 0, LW, LH);
+  ctx.drawImage(ART.img.room_bg, 0, 0, 1254 * k, 1254 * k);
+  bx = ctx;
+  // 入口のマット
+  for (let i = 0; i < 6; i++) poly([iso(0.1, 4.45 + i * 0.2), iso(1.0, 4.45 + i * 0.2), iso(1.0, 4.65 + i * 0.2), iso(0.1, 4.65 + i * 0.2)], i % 2 ? 'rgba(255,246,216,.95)' : 'rgba(244,197,72,.95)');
+  // 左の壁のポスター
+  const p0 = iso(0, 1.6), p1 = iso(0, 3.4);
+  poly([upP(p0, 38), upP(p1, 38), upP(p1, 62), upP(p0, 62)], '#6b4226');
+  poly([upP(p0, 39), upP(p1, 39), upP(p1, 61), upP(p0, 61)], '#ffe27a');
+  poly([upP(p0, 39), upP(p1, 39), upP(p1, 44), upP(p0, 44)], s.color);
+  const things = [];
+  const T = TW; // 1マスの幅
+  things.push({d:0.9 + 0.6, f:() => placeImg('oven', 1.5, 1.2, T * 1.2)});
+  things.push({d:6.0 + 0.4, f:() => placeImg('shelf', 6.55, 0.95, T * 1.4)});
+  things.push({d:1.4 + 2.6, f:() => {
+    const h = placeImg('showcase', 1.9, 3.75, T * 1.75);
+    // ショーケースの中のケーキ
+    const n = Math.min(3, Math.ceil(s.stock / 10));
+    ctx.globalAlpha = 0.9;
+    for (let i = 0; i < n; i++) placeImg('cake', 1.45, 2.1 + i * 0.5, T * 0.34, h * 0.33);
+    ctx.globalAlpha = 1;
+  }});
+  things.push({d:1.5 + 4.1, f:() => placeImg('register', 1.75, 4.45, T * 0.72)});
+  ART_SPOTS.tables.slice(0, nTables(s.reno)).forEach(([tx, ty]) => {
+    things.push({d:tx + ty - 0.05, f:() => { placeImg('stool', tx + 0.95, ty - 0.05, T * 0.42); }});
+    things.push({d:tx + ty + 0.1, f:() => { const h = placeImg('table', tx + 0.35, ty + 0.35, T * 0.95); placeImg('cake', tx + 0.25, ty + 0.25, T * 0.3, h * 0.72); }});
+    things.push({d:tx + ty + 0.95, f:() => { placeImg('stool', tx - 0.05, ty + 0.95, T * 0.42); }});
+  });
+  things.push({d:0.6 + 6.6, f:() => placeImg('plant', 0.6, 6.65, T * 0.95)});
+  if (s.reno >= 2) things.push({d:6.6 + 2.6, f:() => placeImg('plant', 6.65, 2.65, T * 0.95)});
+  if (s.reno >= 4) things.push({d:3.6 + 0.4, f:() => placeImg('plant', 3.4, 0.55, T * 0.8)});
+  const CHS = T / 96 * 0.6;
+  for (const a of staffAgents) things.push({d:a.x + a.y, f:() => artPerson(a, CHS)});
+  for (const a of agents) things.push({d:a.x + a.y + (a.st === 'eat' ? 0.3 : 0), f:() => artPerson(a, CHS)});
+  things.sort((a, b) => a.d - b.d).forEach(t => t.f());
+  // 吊りランプ
+  const lamps = ART_SPOTS.tables.slice(0, nTables(s.reno)).map(([tx, ty]) => [tx + 0.35, ty + 0.35]);
+  for (const [lx, ly] of lamps) { const [x, y] = iso(lx, ly); const ly2 = y - 40; ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 0.4, ly2 - 8, 0.8, 8); drawImg('lamp', x, ly2, T * 0.4); }
+  // 湯気
+  const ov = iso(0.85, 0.75);
+  if (open && Math.random() < (bakeT > 0 ? 0.7 : 0.25)) steam.push({x:ov[0] + (Math.random() - 0.5) * 6, y:ov[1] - 40 * k / 0.15, t:0});
+  for (const p of steam) { p.t += dt; p.y -= dt * 10; p.x += Math.sin(p.t * 4 + p.y) * dt * 4; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.8 - p.t * 0.5)})`; ctx.fillRect(Math.round(p.x * 2) / 2, Math.round(p.y * 2) / 2, 1.5, 1.5); }
+  steam = steam.filter(p => p.t < 1.6);
+  if (!open) { ctx.fillStyle = 'rgba(50,35,70,.25)'; ctx.fillRect(0, 0, LW, LH); }
+  const pp = iso(0, 2.5);
+  drawOverlays(dt, s, st, open, [pp[0], pp[1] - 47], iso(0, 5.05), iso(1.3, 1.9), iso(2.15, 3.2));
+}
+let artFace = new WeakMap();
+function artPerson(a, scale) {
+  const name = a.img || 'c1'; const im = ART.img[name];
+  const [x, y] = iso(a.x, a.y);
+  const lx = artFace.get(a); artFace.set(a, x);
+  if (lx !== undefined && Math.abs(x - lx) > 0.01) a.flip = x > lx;
+  const w = im.naturalWidth * scale, h = im.naturalHeight * scale;
+  const bob = a.walk ? (Math.floor(animTime * 8 + (a.seed || 0)) % 2) * 0.8 : 0;
+  ctx.fillStyle = 'rgba(60,30,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.32, w * 0.1, 0, 0, 7); ctx.fill();
+  if (a.st === 'eat') {
+    ctx.save(); ctx.beginPath(); ctx.rect(x - w, y - h - 20, w * 2, h * 0.72 + 20 - 4); ctx.clip();
+    drawImg(name, x, y - h * 0.72 - 4, w, a.flip); ctx.restore();
+  } else drawImg(name, x, y - h - bob, w, a.flip);
+}
+
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { agents = agents.filter(x => x.st === 'eat').slice(0, 4); bubbles = []; pops = []; seatTaken = new Set(agents.map(x => x.seat && x.seat.join()).filter(Boolean)); } });
 let lastT = 0;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
-  if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) drawRoom(dt);
+  try { if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) drawRoom(dt); } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
 
