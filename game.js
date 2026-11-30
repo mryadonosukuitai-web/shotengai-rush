@@ -74,6 +74,9 @@ const GOLD = {bakery:{base:'shelf', name:'金のパン棚'}, cafe:{base:'g_cafe_
 for (const g in GOLD) DECOR.push({id:'gold_' + g, name:GOLD[g].name, cost:0, cute:6, gold:true, text:'ガチャの★★★でしか出ない'});
 const GSUF = {bakery:['', 'ベーカリー'], cafe:['カフェ・', ''], ramen:['', '亭'], korean:['', '食堂'], wagashi:['', '堂'], onsen:['', 'の湯'], sauna:['サウナ', ''], takoyaki:['たこ焼き', ''], izakaya:['居酒屋', ''], dagashi:['駄菓子の', ''], record:['', 'レコード'], salon:['ヘアサロン', '']};
 function autoShop(g, nm) { const f = GSUF[g] || ['', '商店']; return (f[0] + (nm || 'たろう') + f[1]).slice(0, 10); }
+// 店のランク（その試合の売上の合計で上がる）と、壁に増える「証」
+const GROW = [['屋台', 0, ''], ['町の店', 30000, '雑誌の切り抜き'], ['人気店', 100000, 'サイン色紙'], ['行列店', 200000, '表彰状'], ['商店街の顔', 320000, '金の看板']];
+const growOf = rev => { let g = 0; GROW.forEach((x, i) => { if (rev >= x[1]) g = i; }); return g; };
 const EXPAND = ['', '', 'テーブル席', 'カウンター席', 'テラス席（外気浴にもなる）', '2階席（秘密基地）'];
 const COMBOS = [
   {id:'c_year', a:'d_tree', b:'d_cat', name:'年末大売り出し', text:'ツリー＋招き猫：お祭り気分の客が来る'},
@@ -642,6 +645,7 @@ class Host {
     const avg = s.stockVal / s.stock;
     s.stock--; s.stockVal -= avg;
     s.cash += s.price; s.d.rev += s.price; s.d.cogs += avg; s.d.sold++; s.revTotal += s.price;
+    { const g = growOf(s.revTotal); if (g > (s.grow || 0)) { s.grow = g; this.say(`${s.shop}が「${GROW[g][0]}」にランクアップ！ブッチギレ〜〜！！`); this.addEv(`${s.shop}が「${GROW[g][0]}」になった`); send(s.conn, {t:'growup', lv:g}); } }
     this.totalRev += s.price;
     if (this.isBuilt('parking') && !s._multi && s.stock > 0 && Math.random() < 0.25) { s._multi = true; this.sell(s); s._multi = false; }
     if (GP(s.genre).spill && Math.random() < 0.25) { const nb = this.shops.filter(x => x !== s && !x.bankrupt && !GP(x.genre).spill); if (nb.length) { const x = pick(nb); x.queue++; x.d.cust++; } }
@@ -711,7 +715,8 @@ class Host {
       const sga = d.rent + d.wage + d.ad + d.fest + d.proj;
       const op = gross - sga;
       const net = op - d.interest + (d.gp || 0);
-      s.hist.push({day:this.day, ev:this.ev.name, rev:Math.round(d.rev), cogs:Math.round(d.cogs), waste:Math.round(d.wasteCost), gross:Math.round(gross),
+      const best = this.day >= 2 && d.rev > (s.best || 0); s.best = Math.max(s.best || 0, Math.round(d.rev));
+      s.hist.push({best, day:this.day, ev:this.ev.name, rev:Math.round(d.rev), cogs:Math.round(d.cogs), waste:Math.round(d.wasteCost), gross:Math.round(gross),
         rent:d.rent, wage:d.wage, ad:d.ad, fest:d.fest, proj:d.proj, op:Math.round(op), interest:d.interest, gp:d.gp || 0, net:Math.round(net),
         invest:d.reno + d.dev, cash:Math.round(s.cash), sold:d.sold, cust:d.cust, lostStock:d.lostStock, lostQueue:d.lostQueue, wasteN:d.waste, emergency:d.emergency || 0});
       s.tips = this.makeTips(s, prevCash.get(s.id));
@@ -854,7 +859,7 @@ class Host {
       street:{season:this.street.season + (this.street.done && this.phase !== 'end' ? 1 : 0), built:this.street.built, fac:this.street.fac, saved:this.street.rev > 0 || this.street.built.length > 0}, live:this.live, team:this.teamResult || null,
       ev:this.ev, nev:this.nev, fest:this.fest, rank:this.rank, totalRev:Math.round(this.totalRev), zukan:[...this.zukan],
       gp:this.gp, awards:this.awards || null, ready:[...this.ready], news:this.news,
-      shops:this.shops.map(s => ({id:s.id, helpedBy:s.helpedBy || [], rushG:+(s.rushG || 0).toFixed(2), cheerDay:s.cheerDay || 0, temp:s.temp || 0, runs:s.runs || 0, duel:s.duel || null, duelWin:s.duelWin || 0, name:s.name, shop:s.shop, color:s.color, avatar:s.avatar, genre:s.genre, decorPos:s.decorPos || {}, combos:s.combos || [], likes:s.likes || 0, likedToday:Object.keys(s.likedBy || {}), bot:s.bot, online:s.online,
+      shops:this.shops.map(s => ({id:s.id, helpedBy:s.helpedBy || [], rushG:+(s.rushG || 0).toFixed(2), cheerDay:s.cheerDay || 0, temp:s.temp || 0, runs:s.runs || 0, duel:s.duel || null, duelWin:s.duelWin || 0, name:s.name, shop:s.shop, color:s.color, avatar:s.avatar, genre:s.genre, decorPos:s.decorPos || {}, combos:s.combos || [], likes:s.likes || 0, likedToday:Object.keys(s.likedBy || {}), bot:s.bot, online:s.online, grow:s.grow || 0, best:s.best || 0,
         cash:Math.round(s.cash), debt:s.debt, price:s.price, rep:+s.rep.toFixed(3), stock:s.stock, stockVal:Math.round(s.stockVal),
         decor:s.decor || [], staff:s.staff, reno:s.reno, cute:(s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0), ad:s.ad, queue:s.queue, menus:s.menus, cur:s.cur, dev:s.dev ? {t:Math.ceil(s.dev.t)} : null,
         hist:s.hist, tips:s.tips, festPaid:s.festPaid, projPaid:s.projPaid, teaseUsed:s.teaseUsed || 0, fxU:+(s.fx || []).reduce((a, f) => a + f.u, 0).toFixed(1), revTotal:s.revTotal, found:s.found, bankrupt:s.bankrupt, cands:s.cands,
@@ -1054,6 +1059,7 @@ document.addEventListener('visibilitychange', () => {
 function onMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
+    case 'growup': { const g = GROW[m.lv] || GROW[1]; celebrate('ランクアップ！', '', `「${g[0]}」になった！ 店の壁に「${g[2]}」が飾られて、街のマップの店も変わったぜー`); break; }
     case 'full': G.full = m; G.epoch = m.ep || 0; break;
     case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; show('sWait'); break;
     case 'deny': lmsg(m.text); $('#bJoin').disabled = false; break;
@@ -1107,7 +1113,7 @@ function onState(st) {
     renderViewBar();
     renderGame();
     const tag = st.ph + ':' + st.day;
-    if ((st.ph === 'report' || st.ph === 'end') && sheetSeen !== tag) { sheetSeen = tag; openSheet(st.ph === 'end' ? 'end' : 'report'); }
+    if ((st.ph === 'report' || st.ph === 'end') && sheetSeen !== tag) { sheetSeen = tag; openSheet(st.ph === 'end' ? 'end' : 'report'); const mh = me() && me().hist[me().hist.length - 1]; if (mh && mh.best && st.ph === 'report') { celeQ.push(['自己ベスト更新！', '', `今日の売上${yen(mh.rev)}。きのうまでの最高をこえたぜー！`, Date.now()]); } }
     if (st.ph === 'day' && $('#sheet').classList.contains('on') && sheetMode === 'report') closeSheet();
     if (sheetMode === 'report' || sheetMode === 'end') renderSheet();
     else if (sheetMode) renderSheet();
@@ -1296,7 +1302,7 @@ function panelHTML(tab, s, st) {
   const mi = menu(s.cur), unit = s.unit, d = s.d;
   if (s.bankrupt && tab !== 'rival') return `<div class="note">倒産してしまった…。「商店街」タブでライバルの経営を見て学ぼう。</div>`;
   switch (tab) {
-    case 'shop': return `<div class="stats">
+    case 'shop': return `${(() => { const g = s.grow || 0, nx = GROW[g + 1], cur = GROW[g]; return `<div class="growbox"><b>${cur[0]}</b>${nx ? `<span>次は「${nx[0]}」まで売上あと${yen(Math.max(0, nx[1] - (s.revTotal || 0)))}</span><div class="prog"><i style="width:${Math.round(((s.revTotal || 0) - cur[1]) / (nx[1] - cur[1]) * 100)}%"></i></div>` : '<span>最高ランク！</span>'}</div>`; })()}<div class="stats">
         <div class="st">仕込み<b>${s.stock}個</b></div>
         <div class="st">看板<b>${mi.ic}${esc(mi.name)}</b></div>
         <div class="st">今日のお客<b>${d.cust}人</b></div></div>
@@ -1503,7 +1509,7 @@ function renderSheet() {
       { const V = (G.voices || []).slice(); if (V.length) { const avg = V.reduce((a, v) => a + v.st, 0) / V.length; const best = V.slice().sort((a, b) => b.st - a.st)[0], worst = V.slice().sort((a, b) => a.st - b.st)[0]; const pick3 = [best].concat(worst !== best ? [worst] : []).concat(V.filter(v => v !== best && v !== worst).slice(-1));
         html += W('今日のお客の声', `<div>平均満足度 <span style="color:#e0a43c">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span>（${avg.toFixed(1)}・${V.length}人に聞いた）</div>` + pick3.map(v => `<div style="padding:4px 0;border-top:1px dashed #a8703f;margin-top:4px"><img class="fi" src="assets/f_${v.fk}.png" alt="">${esc(v.who)}（${esc(v.dish)}・${yen(v.paid)}）<br><span style="color:#e0a43c">${'★'.repeat(v.st)}</span> 「${esc(v.c)}」</div>`).join('')); } }
       if ((s.helpedBy || []).length) html += W('手伝ってくれた人', s.helpedBy.map(x => `<div>${esc(x.who)}がレジを手伝ってくれた：${x.n}人ぶん <b>+${yen(x.y)}</b></div>`).join('') + '<div class="note">あした、困ってたら返してあげよう</div>');
-      if (h) html += W('あなたのお店', `<div style="font-size:17px">売上 ${yen(h.rev)}　もうけ <span class="${h.net < 0 ? 'neg' : 'pos'}">${yen(h.net)}</span></div><div class="note">お客${h.cust}人・売れた${h.sold}個${h.lostStock ? `・<span class="neg">品切れで${h.lostStock}人逃した</span>` : ''}${h.lostQueue ? `・<span class="neg">行列で${h.lostQueue}人帰った</span>` : ''}<br>くわしい決算は「お金」タブで見られる</div>${h.rev ? (() => { const r0 = Math.round(h.cogs / h.rev * 100), r = Math.round((h.cogs + h.waste) / h.rev * 100); return `<div style="margin-top:4px">原価率 <b>${r}%</b>（${r > 35 ? '高すぎ' : r < 25 ? '低め' : 'ちょうどいい'}・目安30%）${r > r0 ? `<br><span class="note">売れた分だけなら${r0}%。捨てた${h.wasteN}個で${r - r0}%上がった</span>` : ''}</div>`; })() : ''}`);
+      if (h) html += W(h.best ? '自己ベスト更新！' : 'あなたのお店', `${(() => { const H = s.hist.slice(-8), mx = Math.max(1, ...H.map(x => x.rev)); return `<div class="bars">${H.map(x => `<div><i style="height:${Math.max(3, Math.round(x.rev / mx * 46))}px;${x.best ? 'background:#f08a3c' : ''}"></i><small>${x.day}日</small></div>`).join('')}</div>`; })()}<div style="font-size:17px">売上 ${yen(h.rev)}　もうけ <span class="${h.net < 0 ? 'neg' : 'pos'}">${yen(h.net)}</span></div><div class="note">お客${h.cust}人・売れた${h.sold}個${h.lostStock ? `・<span class="neg">品切れで${h.lostStock}人逃した</span>` : ''}${h.lostQueue ? `・<span class="neg">行列で${h.lostQueue}人帰った</span>` : ''}<br>くわしい決算は「お金」タブで見られる</div>${h.rev ? (() => { const r0 = Math.round(h.cogs / h.rev * 100), r = Math.round((h.cogs + h.waste) / h.rev * 100); return `<div style="margin-top:4px">原価率 <b>${r}%</b>（${r > 35 ? '高すぎ' : r < 25 ? '低め' : 'ちょうどいい'}・目安30%）${r > r0 ? `<br><span class="note">売れた分だけなら${r0}%。捨てた${h.wasteN}個で${r - r0}%上がった</span>` : ''}</div>`; })() : ''}`);
       if (s.tips.length) { const t = s.tips[0]; html += W('ひとこと', `<div style="font-size:14px">${esc(t.t.split('。')[0])}。</div><div class="note">（${esc(t.k)}）</div>`); }
       { const sg = stageOf2(st.act); html += W(`${sg.cur[2]} 商店街：${sg.cur[1]}`, `<div class="prog"><i style="width:${sg.next ? Math.round((st.act - sg.cur[0]) / (sg.next[0] - sg.cur[0]) * 100) : 100}%"></i></div><div class="note">${sg.next ? `次は「${sg.next[1]}」` : '最高ランク！'}・まちづくりタブでみんなで出資</div>`); }
     }
@@ -2145,6 +2151,14 @@ function drawRoomArt(dt) {
       for (let t = sp; t < 7.6; t += sp) for (const side of [0, 1]) { if (!side && t > 4.15 && t < 5.95) continue; const P = side ? iso(t, 0) : iso(0, t); const a = upP(P, 0), b = upP(P, Hh); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
       ctx.restore(); }
     poly([upP(p0, 38), upP(p1, 38), upP(p1, 62), upP(p0, 62)], '#6b4226'); poly([upP(p0, 39), upP(p1, 39), upP(p1, 61), upP(p0, 61)], '#ffe27a'); poly([upP(p0, 39), upP(p1, 39), upP(p1, 44), upP(p0, 44)], s.color); }
+  // ランクの「証」：壁に増えていく（雑誌の切り抜き→サイン色紙→表彰状→金の看板）
+  { const gr = s.grow || 0;
+    const W2 = (side, t) => side ? iso(t, 0) : iso(0, t);
+    const plate = (side, t0, t1, h0, h1, frame, fill) => { const a = W2(side, t0), b = W2(side, t1); poly([upP(a, h0), upP(b, h0), upP(b, h1), upP(a, h1)], frame); const a2 = W2(side, t0 + 0.06), b2 = W2(side, t1 - 0.06); poly([upP(a2, h0 + 1.2), upP(b2, h0 + 1.2), upP(b2, h1 - 1.2), upP(a2, h1 - 1.2)], fill); return [a2, b2]; };
+    if (gr >= 1) { const [a, b] = plate(0, 0.35, 1.3, 40, 62, '#d9d2c0', '#fbf8ee'); for (let r = 0; r < 4; r++) { const y0 = 45 + r * 4; poly([upP(a, y0), upP(b, y0), upP(b, y0 + 1.2), upP(a, y0 + 1.2)], '#9a9080'); } poly([upP(a, 56), upP(iso(0, 0.8), 56), upP(iso(0, 0.8), 59), upP(a, 59)], '#e05a4f'); }
+    if (gr >= 2) { plate(1, 0.35, 1.05, 40, 62, '#c9a23c', '#fffdf6'); const q = upP(iso(0.7, 0), 51); ctx.strokeStyle = '#2b2b5c'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(q[0] - 3.5, q[1] + 2); ctx.bezierCurveTo(q[0] - 1, q[1] - 5, q[0] + 1, q[1] + 5, q[0] + 3.5, q[1] - 2); ctx.stroke(); }
+    if (gr >= 3) { plate(1, 1.25, 2.05, 40, 62, '#7a4a1e', '#fff6d8'); const m = upP(iso(1.65, 0), 51); ctx.fillStyle = '#e0b030'; ctx.beginPath(); ctx.arc(m[0], m[1] + 3, 2.4, 0, 7); ctx.fill(); ctx.fillStyle = '#c0392b'; ctx.fillRect(m[0] - 4, m[1] - 5, 8, 1.4); }
+    if (gr >= 4) { plate(1, 2.2, 3.3, 38, 64, '#8a5a12', '#f4c548'); const m = upP(iso(2.75, 0), 50); ctx.save(); ctx.font = '6px "DotGothic16",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#6b3f12'; ctx.fillText('商店街', m[0], m[1] - 2); ctx.fillText('の顔', m[0], m[1] + 6); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(animTime * 3); ctx.fillStyle = '#fff'; const sp = upP(iso(2.3 + (animTime * 0.6 % 0.9), 0), 60); ctx.fillRect(sp[0], sp[1], 1.5, 1.5); ctx.restore(); } }
   if (GK === 'bakery' || !GI.back) things.push({d:0.9 + 0.6, f:() => placeImg('oven', 1.5, 1.2, T * 1.2)});
   else things.push({d:0.9 + 0.6, f:() => placeImg(GI.back, GI.back === 'g_ramen_counter' ? 1.6 : 1.4, 1.1, T * (SZ[GI.back] || (GI.back === 'g_ramen_counter' ? 1.5 : 1.15)))});
   const img = k => ART.img[k] ? k : null;
@@ -2285,15 +2299,23 @@ function drawMap(dt) {
     const [cx, cy] = MAP.lots[i];
     const W = 190 * k, H = W * im.naturalHeight / im.naturalWidth;
     const [x, y] = mp([cx, cy + 62]);
+    // 行列：売れてる店の前に、お客が広場のほうへ並ぶ
+    if (L.shop && open) { const n = Math.min(7, L.shop.queue || 0), fx = i < 5 ? -1 : 1; for (let j = 0; j < n; j++) items.push({y:cy + 70 + j * 4, f:() => { const cimg = ART.img['c' + (1 + (j * 3 + i) % 8)]; if (!cimg) return; const hh = 46 * k, ww = hh * cimg.naturalWidth / cimg.naturalHeight; const qx = x - fx * (W * 0.12 + j * 8.5), qy = y + 7 + j * 4.2; ctx.drawImage(cimg, qx - ww / 2, qy - hh, ww, hh); }}); }
     items.push({y:cy + 62, f:() => {
       if (i < 5) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -W / 2, y - H, W, H); ctx.restore(); }
       else ctx.drawImage(im, x - W / 2, y - H, W, H);
       if (L.shop && st.day === DAYS && st.ph === 'day') { const lead = [...st.shops].sort((a, b) => score(b) - score(a))[0]; if (lead && lead.id === L.shop.id) { ctx.strokeStyle = 'rgba(224,90,79,' + (0.6 + 0.4 * Math.sin(animTime * 6)) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - 2, W * 0.5, W * 0.2, 0, 0, 7); ctx.stroke(); labels.push(() => { ctx.font = `6px "DotGothic16",sans-serif`; ctx.fillStyle = '#e05a4f'; ctx.fillText(`包囲網 ×${st.leaderHits || 0}`, x, y - H + 4); }); } }
+      if (L.shop) { const gr = L.shop.grow || 0, fx = i < 5 ? -1 : 1;
+        if (gr >= 1) { const px = x + fx * W * 0.34, py = y - H * 0.08; ctx.fillStyle = '#6b4226'; ctx.fillRect(px, py - H * 0.42, 1.2, H * 0.42); ctx.fillStyle = L.shop.color; ctx.fillRect(px + 1.2, py - H * 0.42, 5, H * 0.26); ctx.fillStyle = '#fff'; ctx.fillRect(px + 2.6, py - H * 0.38, 2, H * 0.17); }
+        if (gr >= 2) { ctx.save(); ctx.globalAlpha = 0.35 + 0.25 * Math.sin(animTime * 4 + i); ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.ellipse(x, y - H * 0.55, W * 0.32, H * 0.1, 0, 0, 7); ctx.fill(); ctx.restore(); }
+        if (gr >= 3) { const px = x - fx * W * 0.18, py = y - H * 0.93; ctx.fillStyle = '#5a3a1a'; ctx.fillRect(px, py - 12, 1.2, 13); const wv = Math.sin(animTime * 5 + i) * 1.2; ctx.fillStyle = '#e05a4f'; ctx.beginPath(); ctx.moveTo(px + 1.2, py - 12); ctx.lineTo(px + 10, py - 9 + wv); ctx.lineTo(px + 1.2, py - 6); ctx.fill(); }
+        if (gr >= 4) { ctx.save(); ctx.font = `9px "DotGothic16",sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#f4c548'; ctx.strokeStyle = '#6b3f12'; ctx.lineWidth = 1.5; const yy = y - H * 1.02 - Math.abs(Math.sin(animTime * 2)) * 2; ctx.strokeText('★', x, yy); ctx.fillText('★', x, yy); ctx.restore(); }
+      }
       if (L.shop && L.shop.id === G.myShop) { ctx.strokeStyle = 'rgba(240,138,60,' + (0.5 + 0.5 * Math.sin(animTime * 4)) + ')'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y - 2, W * 0.42, W * 0.16, 0, 0, 7); ctx.stroke(); }
       if (L.shop) labels.push(() => {
         const mine = L.shop.id === G.myShop;
         ctx.font = `5px "DotGothic16",sans-serif`; ctx.textAlign = 'center';
-        const t = L.shop.shop; const tw = ctx.measureText(t).width + 5;
+        const t = ('★'.repeat(L.shop.grow || 0) + ' ' + L.shop.shop).trim(); const tw = ctx.measureText(t).width + 5;
         const ty = y + 2 + (i < 5 ? 0 : 7);
         ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - tw / 2 - 0.7, ty - 5.7, tw + 1.4, 7.4);
         ctx.fillStyle = mine ? '#ffd96b' : '#fff8e8'; ctx.fillRect(x - tw / 2, ty - 5, tw, 6);
