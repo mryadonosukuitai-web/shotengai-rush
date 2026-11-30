@@ -1298,6 +1298,7 @@ function renderWait() {
     setHTML(gp, mine ? `<div class="ttl">あなたのジャンル</div><div class="bd"><div class="gns">${GENRES.map(g => { const by = st.shops.find(x => x.genre === g.id); const me_ = by && by.id === mine.id; return `<div class="gn ${me_ ? 'on' : ''}" style="${by && !me_ ? 'opacity:.4' : ''}" onclick="${by ? '' : `toHost({t:'setgenre',g:'${g.id}'});G.genre='${g.id}'`}"><img src="assets/${g.look}.png"><span>${g.name}${by && !me_ ? `<br><small>${esc(by.name)}</small>` : ''}</span></div>`; }).join('')}</div><div class="gnote"><b>${GP(mine.genre).name}の得意なこと</b>：${GP(mine.genre).text || ''}</div><div class="note">うすいジャンルは、ほかの人が選んでる</div></div>` : ''); }
   setHTML($('#wList'), st.shops.map(s => `<div><span><span class="chip" style="background:${s.color}"></span>${esc(s.shop)} <span style="opacity:.6;font-size:12px">${s.bot ? 'CPU・' : ''}${esc(s.name)}・${esc((GENRES.find(g => g.id === s.genre) || {}).name || '')}</span></span>${s.bot && G.isHost ? `<span onclick="toHost({t:'kick',id:${s.id}})" style="font-size:12px;text-decoration:underline;cursor:pointer">外す</span>` : (s.online ? '' : '<span style="opacity:.5">切断</span>')}</div>`).join(''));
   const sg = stageOf2(st.act || 0);
+  setHTML($('#wRules'), rulesHTML());
   { const dd = st.days || 8; setHTML($('#wDays'), G.isHost ? `<div class="grid2">${[8, 16].map(n => `<button class="pbtn ${dd === n ? 'go' : 'sub'}" style="margin:0" onclick="toHost({t:'setdays',n:${n}})">${n}日勝負<small>約${n === 8 ? 10 : 20}分</small></button>`).join('')}</div>` : `<div style="text-align:center;font-size:16px">今回は <b>${dd}日勝負</b>（約${dd === 8 ? 10 : 20}分）</div>`); }
   setHTML($('#wStreet'), st.street ? (st.street.saved ? `この商店街：<b>第${st.street.season}期</b>・${sg.cur[2]} ${sg.cur[1]}（活性度${st.act}）<br>前回の続きから遊ぶ（期＝何回目の試合か、活性度＝街のにぎわい。建てた施設は残る）。<br><b>長いゴール</b>：何試合もかけて「${STAGE_GOAL()}」まで育てる（あと${Math.max(0, STAGES.length - 1 - STAGES.indexOf(sg.cur))}段階）。${G.isHost ? '<span style="text-decoration:underline" onclick="if(confirm(\'商店街をリセットして、シャッター街から始める？\'))toHost({t:\'newstreet\'})">新しい商店街にする（いまの街は消える）</span>' : ''}` : '新しい商店街（シャッター街）から始まる') : '');
   $('#hostCtl').style.display = G.isHost ? 'block' : 'none';
@@ -1363,7 +1364,36 @@ function renderGame() {
   $('#tut').style.display = tut ? 'block' : 'none'; $('#tut').classList.toggle('top', !!tut); $('#tut').style.padding = tut.startsWith('<') ? '6px 8px' : ''; setHTML($('#tut'), tut);
   if (G.tutStep && G.tutStep < 3 && curTab !== 'shop') curTab = 'shop';
   const pk = G.peek && st.shops.find(x => x.id === G.peek);
-  $('#tabs').style.display = pk ? 'none' : ''; setHTML($('#panel'), pk ? peekHTML(pk, s, st) : panelHTML(curTab, s, st));
+  $('#tabs').style.display = pk ? 'none' : ''; setHTML($('#panel'), pk ? peekHTML(pk, s, st) : tabHelpHTML(curTab) + (curTab === 'shop' ? nextHint(s, st) : '') + panelHTML(curTab, s, st));
+}
+// ===== はじめての人向けの説明 =====
+function rulesHTML() {
+  return `<div class="rules"><div class="rb"><b>勝負</b><span>${DAYS}日で、いちばんもうけた店が優勝</span><small>友だちはライバル。試合ごとにお金ゼロから</small></div><div class="rb co"><b>協力</b><span>みんなで商店街を育てる</span><small>まちづくりタブで出し合う。育った街は次の試合にも残る</small></div></div>
+    <div class="todo"><b>やること</b>① 値段を決める → ② 仕込みを買う → ③ 準備OK → 営業中は見てるだけ。行列ができたら「まとめ会計」</div>`;
+}
+const TAB_HELP = {shop:'値段と仕込みを決める、いちばん大事なタブ。ここだけ見てれば遊べる', friends:'友だちの店をのぞく・ちょっかいを出す（客引き・うわさ）・差し入れで仲良くする', rival:'みんなでお金を出し合って施設を建てる。街が育つと全員のお客が増えて、次の試合にも残る。出したお金はもうけから引かれない', menu:'材料を2つ選んで新メニューを開発。おいしいメニューほど高く売れる', staff:'スタッフを雇うと会計が速くなって、行列で帰る人が減る。毎日お給料がかかる', bank:'決算のくわしい中身と借金。お金が足りないときはここで借りられる'};
+function seenTab(k) { try { return (JSON.parse(localStorage.getItem('shotengai_seen') || '{}'))[k]; } catch (e) { return false; } }
+function markTab(k) { try { const o = JSON.parse(localStorage.getItem('shotengai_seen') || '{}'); o[k] = 1; localStorage.setItem('shotengai_seen', JSON.stringify(o)); } catch (e) {} renderGame(); }
+function tabHelpHTML(k) {
+  const t = TAB_HELP[k]; if (!t) return '';
+  const n = (TABS.find(x => x[0] === k) || [])[2] || '';
+  if (!seenTab(k) || G.helpOpen === k) return `<div class="tabhelp"><b>「${n}」タブって？</b>${t}<button onclick="G.helpOpen=null;markTab('${k}')">わかった</button></div>`;
+  return `<div class="tabq" onclick="G.helpOpen='${k}';renderGame()">？このタブって</div>`;
+}
+// いまやるといいこと（状況から1つだけ）
+function nextHint(s, st) {
+  if (st.ph === 'end' || s.bankrupt) return '';
+  const h = s.hist[s.hist.length - 1], d = s.d || {}, r = s.unit / Math.max(1, s.price);
+  let m = '';
+  if (s.stock === 0) m = '仕込みが0個！ 「10個しこむ」を押そう（ないと1個も売れない）';
+  else if (st.ph === 'day' && s.stock < 6) m = `仕込みが残り${s.stock}個。品切れになる前に「10個しこむ」`;
+  else if (st.ph === 'day' && d.lostQueue >= 5 && s.staff.length < 2) m = '行列で帰ってる人がいる。スタッフタブで雇うと会計が速くなる';
+  else if (r > 0.45) m = '値段が安すぎて、売れてももうけが少ない。＋で値上げしよう';
+  else if (st.ph === 'report' && h && h.lostStock >= 5) m = `きのうは品切れで${h.lostStock}人逃した。多めに仕込もう`;
+  else if (st.ph === 'report' && h && h.wasteN >= 8) m = `きのうは${h.wasteN}個ムダにした。仕込みすぎかも`;
+  else if (s.cash > 30000 && st.day >= 2) m = 'お金に余裕あり。まちづくりタブで出資すると、街が育って全員のお客が増える';
+  else m = st.ph === 'day' ? 'いい感じ！ 行列ができたら下の「まとめ」で一気に会計' : '準備ができたら「準備OK」で次の日へ';
+  return `<div class="nexthint"><b>いまやるといいこと</b>${m}</div>`;
 }
 // 2号店（共同経営）のパネル
 function jvHTML(s, st) {
@@ -1521,6 +1551,8 @@ $('#room').addEventListener('click', e => {
   if (Math.abs(x - lx) < 22 && y > ly - 50 && y < ly + 12) setView('shop');
 });
 $('#quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const m = {pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, rush:{a:'rush'}}[b.dataset.q]; if (m) { G.tutPrice = true; toHost(Object.assign({t:'act'}, m)); } });
+$('#dayl').addEventListener('click', () => { const st = G.st; if (st) toast(`${DAYS}日勝負：いちばんもうけた店が優勝。${st.day ? `いま${st.day}日目、あと${DAYS - st.day}日` : 'もうすぐ1日目'}`); });
+$('#hudRow2').addEventListener('click', e => { if (e.target.closest('#evline')) { const st = G.st, ev = st && (st.ph === 'day' ? st.ev : st.nev); if (ev) toast(`${ev.name}：${ev.text}`); return; } toast('人気：高いほどお客が来る。おいしくて安いと上がって、品切れや行列で帰らせると下がる'); });
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tb'); if (!t) return; if (G.locked && G.locked(t.dataset.t)) return toast('もう少し日がたつと使えるぜー！'); curTab = t.dataset.t; renderGame(); });
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-a],[data-k]'); if (!b) return;
@@ -1575,7 +1607,7 @@ function renderSheet() {
     const rk = [...st.shops].sort((a, b) => score(b) - score(a));
     let html = '';
     if (st.day === 0) {
-      html += W('開店準備', `<div style="font-size:15px;line-height:2">① <b>値段</b>を決める（最初から目安の値段。そのままでもOK）<br>② <b>仕込みを買う</b>（ないと売れない。最初は10〜20個）<br>③ <b>準備OK</b>を押す（全員OKか、時間切れで開店）</div><div class="note"><b>${DAYS}日勝負</b>。もうけがいちばん多い店が優勝。営業中はお客を見ているだけでOK。行列ができたら「まとめ会計」。</div>`);
+      html += W('このゲームのルール', rulesHTML());
     } else {
       const rows = rk.map((x, i) => {
         const pr = st.prevRank[x.id], mv = pr ? pr - (i + 1) : 0;

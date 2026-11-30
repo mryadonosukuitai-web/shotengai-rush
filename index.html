@@ -42,6 +42,12 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .growbox{margin:0 0 6px;padding:6px 8px;background:#fff3d6;border:2px solid #e0b25a;border-radius:10px;font-size:13px}.growbox b{font-size:15px;color:#c0632a;margin-right:6px}.growbox span{font-size:12px}.growbox .prog{margin-top:4px}
 .bars{display:flex;align-items:flex-end;gap:4px;height:62px;margin:2px 0 6px}.bars div{flex:1;text-align:center}.bars i{display:block;background:#e0b25a;border-radius:3px 3px 0 0}.bars small{font-size:9px;opacity:.7}
 #dayl.hot{background:#e05a4f;color:#fff;animation:pulse 1s infinite}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rules .rb{background:#ffe3d6;border:2px solid #e0875a;border-radius:10px;padding:6px 7px;display:flex;flex-direction:column;gap:2px}.rules .rb.co{background:#dff1dc;border-color:#6bb36b}.rules b{font-size:16px}.rules span{font-size:13px;font-weight:bold;line-height:1.35}.rules small{font-size:11px;opacity:.8;line-height:1.35}
+.todo{margin-top:6px;background:#fff8e0;border:2px dashed #e0b25a;border-radius:10px;padding:6px 8px;font-size:12px;line-height:1.5}.todo b{display:block;font-size:13px}
+.tabhelp{background:#e8f3ff;border:2px solid #6b9bd1;border-radius:10px;padding:7px 9px;margin-bottom:8px;font-size:13px;line-height:1.5}.tabhelp b{display:block}.tabhelp button{display:block;margin:6px 0 0 auto;background:#6b9bd1;color:#fff;border:0;border-radius:8px;padding:4px 14px;font-family:inherit;font-size:13px}
+.tabq{text-align:right;font-size:11px;color:#6b9bd1;text-decoration:underline;margin:-2px 0 4px;cursor:pointer}
+.nexthint{background:#fff1c4;border:2px solid #f0a33c;border-radius:10px;padding:6px 9px;margin-bottom:8px;font-size:13px;line-height:1.45}.nexthint b{display:block;font-size:11px;color:#c0632a}
+#dayl,#hudRow2{cursor:pointer}
 .gnote{margin:8px 2px 0;padding:8px 10px;background:#fff3d6;border:2px dashed #e0b25a;border-radius:10px;font-size:13px;line-height:1.5}
 .sndbtn.off{opacity:.55}
 #sLobby .sndbtn{position:absolute;top:10px;right:10px}
@@ -211,6 +217,7 @@ tr.sum td{border-top:2px solid var(--brown)}
     <div class="logo"><div class="t">待合室</div></div>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
+    <div class="win"><div class="ttl">ルール（30秒で読める）</div><div class="bd" id="wRules"></div></div>
     <div class="win"><div class="ttl">試合の長さ</div><div class="bd" id="wDays"></div></div>
     <div class="win"><div class="ttl">商店街</div><div class="bd note" id="wStreet"></div></div>
     <div class="win"><div class="ttl">参加しているお店<span id="wCount"></span></div><div class="bd plist" id="wList"></div></div>
@@ -242,6 +249,6 @@ tr.sum td{border-top:2px solid var(--brown)}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=83"></script>
+<script src="game.js?v=84"></script>
 </body>
 </html>
