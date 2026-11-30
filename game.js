@@ -243,8 +243,10 @@ class Host {
       case 'leave': if (s) { s.online = false; } return;
       case 'addbot': {
         if (from !== G.myConn || this.phase !== 'lobby' || this.shops.length >= MAX_SHOPS) return;
-        const fg = (GENRES.find(g => !this.shops.some(x => x.genre === g.id)) || GENRES[0]).id;
-        const BN = {bakery:['ゆか', 'こむぎ亭'], cafe:['みお', 'カフェ・ことり'], ramen:['たくや', 'まんぷくラーメン'], korean:['けんた', 'ソウル食堂'], wagashi:['あや', 'ほっこり堂']};
+        const free = GENRES.filter(g => !this.shops.some(x => x.genre === g.id));
+        const fg = (free[Math.floor(Math.random() * free.length)] || GENRES[0]).id;
+        const BN = {bakery:['ゆか', 'こむぎ亭'], cafe:['みお', 'カフェ・ことり'], ramen:['たくや', 'まんぷくラーメン'], korean:['けんた', 'ソウル食堂'], wagashi:['あや', 'ほっこり堂'],
+          onsen:['しずか', 'ゆけむり湯'], sauna:['ととのう', 'サウナ北風'], takoyaki:['まさる', 'たこ八'], izakaya:['ごろう', '居酒屋 ほろよい'], dagashi:['はな', 'まるや駄菓子店'], record:['じん', 'レコード 針音'], salon:['りな', 'ヘアサロン こもれび']};
         const [nm, sh] = BN[fg];
         const color = COLORS.find(c => !this.shops.some(x => x.color === c));
         this.newShop({key:'', conn:null, name:nm, shop:sh, color, bot:true, genre:fg});
