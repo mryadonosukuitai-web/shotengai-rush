@@ -966,9 +966,9 @@ function onMsg(m) {
     case 'news': addNews(m.text); break;
     case 'toast': onToast(m.text); break;
     case 'result': saveMe(m); break;
-    case 'fireworks': celebrate('おーいえー！！', '', m.text); { const w = $('#roomWrap'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); } G.fw = 3.5; if (navigator.vibrate) navigator.vibrate([30, 30, 30, 30, 60]); break;
+    case 'fireworks': SND.play('oiei'); celebrate('おーいえー！！', '', m.text); { const w = $('#roomWrap'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); } G.fw = 3.5; if (navigator.vibrate) navigator.vibrate([30, 30, 30, 30, 60]); break;
     case 'combo': celebrate('エンチャント発見！', '', m.names.map((n, i) => `「${n}」${m.texts[i].split('：')[1] || ''}`).join(' ')); break;
-    case 'choice': G.choice = {k:m.k, q:m.q, a:m.a, b:m.b, until:Date.now() + 15000}; if (navigator.vibrate) navigator.vibrate(40); renderGame(); break;
+    case 'choice': SND.play('choice'); G.choice = {k:m.k, q:m.q, a:m.a, b:m.b, until:Date.now() + 15000}; if (navigator.vibrate) navigator.vibrate(40); renderGame(); break;
     case 'gacha': celebrate(`${m.star} GET!`, `<img src="${ART.img[m.id] ? ART.img[m.id].src : 'assets/' + m.id + '.png'}" style="height:${m.star.length >= 3 ? 84 : 60}px;vertical-align:middle${m.star.length >= 3 ? ';filter:drop-shadow(0 0 8px #ffe04a)' : ''}">`, `限定の飾り「${m.name}」・お店に飾ったよ`); if (0) toast(`${m.star} 限定の飾り「${m.name}」が届いた！ お店に飾ったぜー！`); break;
     case 'poke': if (m.k === 'sos') { celebrate('SOS！', '🆘', m.text); break; }
       if (m.k === 'duel') { celebrate('ブッチギレ勝負！', '', m.text); toast(m.text); break; }
@@ -1002,7 +1002,7 @@ function showCook(n) {
 }
 function onState(st) {
   const prev = G.st; G.st = st;
-  if (prev && G.started) { const a = prev.shops.find(x => x.id === G.myShop), b = st.shops.find(x => x.id === G.myShop); if (a && b && b.stock > a.stock) { if (!G.peek) toast(`${b.stock - a.stock}個 仕込んだぜー！（いま${b.stock}個）`); bakeT = 2.2; } }
+  if (prev && G.started) { const a = prev.shops.find(x => x.id === G.myShop), b = st.shops.find(x => x.id === G.myShop); if (a && b && b.stock > a.stock) { SND.play('cook'); if (!G.peek) toast(`${b.stock - a.stock}個 仕込んだぜー！（いま${b.stock}個）`); bakeT = 2.2; } }
   if (!G.started) return;
   if (st.ph === 'lobby') { show('sWait'); renderWait(); closeSheet(); }
   else {
@@ -1016,6 +1016,15 @@ function onState(st) {
     if (st.ph === 'day' && $('#sheet').classList.contains('on') && sheetMode === 'report') closeSheet();
     if (sheetMode === 'report' || sheetMode === 'end') renderSheet();
     else if (sheetMode) renderSheet();
+  }
+  if (G.started) {
+    if (st.ph !== lastPh) {
+      if (st.ph === 'day') { SND.play('open'); SND.bgm('rush'); }
+      else if (st.ph === 'end') { SND.play('end'); SND.bgm('town'); }
+      else if (st.ph === 'report' && lastPh === 'day') { SND.play('close'); SND.bgm('town'); }
+      else SND.bgm('town');
+    }
+    SND.hurry(st.ph === 'day' && st.tl <= 10);
   }
   if (G.started && st.ph !== lastPh && st.ph !== 'lobby') {
     const m = st.ph === 'day' ? `${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? '8日間おつかれさま！' : st.day === 0 ? '開店準備するぜー！ まず仕込みを買って、値段を決めるべー！' : `${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
@@ -1092,6 +1101,7 @@ function onToast(t) {
 const celeQ = [];
 function celebrate(big, icon, msg) {
   if ($('#sheet').classList.contains('on') || $('#cele').classList.contains('on') || (G.choice && Date.now() < G.choice.until)) { if (celeQ.length < 4) celeQ.push([big, icon, msg, Date.now()]); if (G.choice) setTimeout(flushCele, 2000); return; }
+  if (big !== 'おーいえー！！') SND.play(big === 'LEVEL UP!' ? 'level' : /GET/.test(big) ? 'sparkle' : /SOS/.test(big) ? 'alarm' : 'fanfare');
   const c = $('#cele');
   $('#celeBig').textContent = big; if (String(icon).startsWith('<img')) $('#celeIcon').innerHTML = icon; else $('#celeIcon').textContent = icon; c.classList.toggle('huge', big === 'おーいえー！！' || String(icon).startsWith('<img')); c.classList.toggle('dark', String(icon).startsWith('<img')); $('#celeMsg').textContent = msg; if (msg && !(big === 'おーいえー！！' || String(icon).startsWith('<img'))) $('#msgbar').textContent = icon + ' ' + msg;
   c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
@@ -1654,6 +1664,9 @@ function animDiff(prev, st) {
   const s = st.shops.find(x => x.id === G.myShop), p = prev.shops.find(x => x.id === G.myShop); if (!s || !p) return;
   if (s.stock > p.stock) bakeT = 2.2;
   const nCust = Math.min(4, s.d.cust - p.d.cust), nSold = s.d.sold - p.d.sold, nStock = s.d.lostStock - p.d.lostStock, nLostQ = s.d.lostQueue - p.d.lostQueue;
+  if (nCust > 0) SND.play('bell', 0, 0.5);
+  for (let k = 0; k < Math.min(4, nSold); k++) SND.play('coin', k * 0.12, 0.05);
+  if (nStock > 0) SND.play('soldout', 0, 1.5);
   for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < (ART.ready ? 6 : 16)) agents.push(newAgent());
   for (let k = 0; k < Math.min(2, nLostQ); k++) { const a = newAgent(); a.st = 'peek'; a.path = [doorIn()]; agents.push(a); }
   const queued = () => agents.filter(a => a.st === 'queue' || a.st === 'enter');
