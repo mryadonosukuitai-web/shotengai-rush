@@ -307,6 +307,15 @@ body.ingame #msgbar{max-height:calc(1.5em + 10px)}
 .mcard .mpol{width:66px;margin:0 0 0 6px;padding:5px 0;font-size:12px;flex:none;align-self:center}
 .pbtn.on2{background:var(--brown);color:#fff}
 #quick .qp[data-q]{cursor:pointer}
+#roomWrap{overflow:hidden}
+#dayBar{display:none;align-items:center;gap:6px;padding:4px 8px;background:var(--cream);border-top:2px solid var(--brown)}
+body.ingame.isday #dayBar{display:flex;flex:none}
+#dayHint{flex:1;min-width:0;font-size:12px;line-height:1.35;color:#4a2f1b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#drawerBtn{flex:none;font-family:inherit;font-size:12px;font-weight:700;border:2px solid var(--brown);border-radius:8px;background:#fff0c4;padding:5px 8px;color:var(--ink)}
+body.ingame.bigview #tabs,body.ingame.bigview #panel{display:none !important}
+#mapAllBtn{position:absolute;right:6px;top:6px;z-index:5;font-family:inherit;font-size:12px;border:2px solid var(--brown);border-radius:8px;background:#fff8e8;padding:3px 8px;display:none}
+body.bigview.mapview #mapAllBtn{display:block}
+body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
 </style>
 </head>
 <body>
@@ -370,11 +379,12 @@ body.ingame #msgbar{max-height:calc(1.5em + 10px)}
       <div id="hudRow2"><span>人気</span><div class="bar" id="repbar" style="flex:0 0 70px"><i></i></div><div id="evline"></div><span id="rankl" style="display:none"></span></div>
       <div id="orderbar" style="margin:6px -10px -6px"></div>
     </div>
-    <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><div id="cele"><div class="box"><div class="big"><span id="celeIcon"></span><span id="celeBig"></span></div><div class="msg" id="celeMsg"></div></div></div><div id="cook"><div class="cw"><div class="ttl">仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
+    <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><button id="mapAllBtn"></button><div id="cele"><div class="box"><div class="big"><span id="celeIcon"></span><span id="celeBig"></span></div><div class="msg" id="celeMsg"></div></div></div><div id="cook"><div class="cw"><div class="ttl">仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
     <div id="msgbar"></div>
     <div id="tut"></div>
     <div id="tabs"></div>
     <div id="panel"></div>
+    <div id="dayBar"><div id="dayHint"></div><button id="drawerBtn"></button></div>
     <div id="quick"></div>
   </div>
 
@@ -384,7 +394,7 @@ body.ingame #msgbar{max-height:calc(1.5em + 10px)}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=143"></script>
+<script src="game.js?v=154"></script>
 <script src="town.js?v=23"></script>
 </body>
 </html>

@@ -1306,7 +1306,7 @@ function onState(st) {
   }
   if (G.started) {
     if (st.ph !== lastPh) {
-      if (st.ph === 'day') { SND.play('open'); SND.bgm('rush'); const left = DAYS - st.day + 1; if (left === 3) celebrate('あと3日！', '', `${DAYS}日勝負もラストスパート。今のうちに追い上げろー！`); else if (left === 1) celebrate('最終決戦！', '', 'きょうで決着。お客1.5倍・グランプリ賞金3倍。まくれるぜー！'); }
+      if (st.ph === 'day') { G.drawer = false; SND.play('open'); SND.bgm('rush'); const left = DAYS - st.day + 1; if (left === 3) celebrate('あと3日！', '', `${DAYS}日勝負もラストスパート。今のうちに追い上げろー！`); else if (left === 1) celebrate('最終決戦！', '', 'きょうで決着。お客1.5倍・グランプリ賞金3倍。まくれるぜー！'); }
       else if (st.ph === 'end') { SND.play('end'); SND.bgm('town'); }
       else if (st.ph === 'report' && lastPh === 'day') { SND.play('close'); SND.bgm('town'); }
       else SND.bgm('town');
@@ -1444,6 +1444,12 @@ function renderGame() {
   if (G.locked(curTab)) curTab = 'shop';
   setHTML($('#tabs'), TABS.map(([k, i, n]) => G.locked(k) ? `<div class="tb" data-t="${k}" style="opacity:.45"><img class="ti" src="assets/i_${k === 'rival' ? 'town' : k}.png" alt="">${n}<br><span style="font-size:9px">${unlock[k]}日目〜</span></div>` : `<div class="tb ${k === curTab ? 'on' : ''}" data-t="${k}"><img class="ti" src="assets/i_${k === 'rival' ? 'town' : k}.png" alt="">${n}</div>`).join(''));
   if (st.ph === 'day' && (s.rushG || 0) >= 1 && !G.rushHint) { G.rushHint = true; toast((loadMe().seasons || 0) < 1 ? 'まとめ会計が光ったら押す：行列のお客3人を一気に会計できる' : 'まとめ会計が使える：押すと行列のお客3人を一気に会計。友だちの店をのぞいて押すと、その店の会計を手伝える'); }
+  { const big = st.ph === 'day' && !G.drawer && !G.peek && !s.bankrupt; const B = document.body;
+    B.classList.toggle('isday', st.ph === 'day' && !s.bankrupt); B.classList.toggle('mapview', G.view === 'map');
+    if (B.classList.contains('bigview') !== big) { B.classList.toggle('bigview', big); setTimeout(resize, 0); }
+    if (st.ph === 'day') { const h = G.drawer ? 'タブを見ている間も、営業は進んでる' : nextHint(s, st).replace(/<b>[^<]*<\/b>/, '').replace(/<[^>]+>/g, ''); if ($('#dayHint').textContent !== h) $('#dayHint').textContent = h;
+      const bt = G.drawer ? '▼ 絵を大きく' : '▲ タブを開く'; if ($('#drawerBtn').textContent !== bt) $('#drawerBtn').textContent = bt;
+      const mb = G.mapAll ? '自分の店へ' : '全体を見る'; if ($('#mapAllBtn').textContent !== mb) $('#mapAllBtn').textContent = mb; } }
   { const q = $('#quick'); const prep = st.ph === 'report' && st.day < DAYS; const on = (st.ph === 'day' || prep) && !G.peek && !s.bankrupt; q.classList.toggle('on', on); document.body.classList.toggle('quickpad', on);
     if (on && prep) { const rd = (st.ready || []).includes(s.id), nd = recStock(s, st).need; setHTML(q, `<button style="flex:.6" data-q="pdown">−</button><div class="qp" data-q="pref">${Math.abs(s.price - refPrice(s.cur)) > refPrice(s.cur) * 0.25 ? `<span style="color:#c0392b">${yen(s.price)}</span><small>タップで目安${yen(refPrice(s.cur))}</small>` : `${yen(s.price)}<small>仕込み${s.stock}個</small>`}</div><button style="flex:.6" data-q="pup">＋</button>${nd > 0 && s.stock > 0 ? `<button style="flex:1.1" data-q="rec">しこむ<br><small>あと${nd}個</small></button>` : ''}<button style="flex:${nd > 0 && s.stock > 0 ? 1.6 : 2.6};background:#f08a3c;color:#fff${!rd && s.stock === 0 ? ';animation:pulse 1s infinite' : ''}" data-q="${nd > 0 && s.stock > 0 ? 'readynow' : 'ready'}" ${rd ? 'disabled' : ''}>${rd ? 'みんなを待ってる' : nd > 0 && s.stock === 0 ? 'おすすめで準備OK' : '準備OK'}<br><small>${rd ? '' : nd > 0 && s.stock === 0 ? `${nd}個しこんで開店・${st.tl}秒` : st.tl + '秒'}</small></button>`); }
     else if (on && (loadMe().seasons || 0) < 1 && st.day <= 1) { const rg = s.rushG || 0, rdy = rg >= 1 && (s.queue || 0) > 0; setHTML(q, `<div class="qp" style="flex:1">仕込み<br>${s.stock}個</div><button style="flex:1" data-q="buy10">10個たす<br><small>${yen(s.unit * 10)}</small></button><button style="flex:2.4;${rdy ? 'background:#f08a3c;color:#fff' + ((s.queue || 0) > 0 ? ';animation:pulse 1s infinite' : '') : `background:linear-gradient(to right,#ffc78a ${Math.round(rg * 100)}%,#eee3c8 ${Math.round(rg * 100)}%)`}" data-q="rush">まとめ会計<br><small>${rdy ? `いま押せる！行列${s.queue || 0}人` : rg >= 1 ? '行列ができたら押せる' : `たまるまで ${Math.round(rg * 100)}%`}</small></button>`); }
@@ -1885,8 +1891,21 @@ function resize() {
   if (typeof ART !== 'undefined' && ART.ready) LH = (G.view === 'map' && ART.img.map_base) ? mapLH() : Math.ceil(1200 * LW / 1254);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
-  { const full = LH * SC, ig = document.body.classList.contains('ingame'); const mx = ig ? Math.round(innerHeight * (G.view === 'map' ? (innerHeight < 760 ? 0.24 : 0.29) : (innerHeight < 760 ? 0.28 : 0.34))) : 1e9; const k = Math.min(1, mx / full);
-    cv.style.height = Math.round(full * k) + 'px'; cv.style.width = Math.round(CW * k) + 'px'; }
+  { const full = LH * SC, ig = document.body.classList.contains('ingame'), big = ig && document.body.classList.contains('bigview'), wrap = cv.parentElement;
+    if (big) {
+      // 営業中：絵が主役。お店の中は少し寄せ、マップは自分の店のまわりに寄せる
+      wrap.style.height = ''; const avail0 = wrap.clientHeight || Math.round(innerHeight * 0.55);
+      const z = G.view === 'map' ? (G.mapAll ? 1 : Math.max(1.45, avail0 / full)) : Math.max(1.22, avail0 / full), W = CW * z, Hc = full * z;
+      wrap.style.height = ''; const avail = wrap.clientHeight || Math.round(innerHeight * 0.55), vis = Math.min(Hc, avail);
+      let fx = 0.5, fy = 0.55;
+      if (G.view === 'map' && !G.mapAll && G.st) { const pi = G.st.shops.findIndex(x => x.id === G.myShop); const L = pi >= 0 && MAP.lots[PLAYER_LOTS[pi]]; if (L) { fx = L[0] / 1254; fy = (L[1] - MAP.crop[0]) / (MAP.crop[1] - MAP.crop[0]); } }
+      const ml = Math.max(CW - W, Math.min(0, CW / 2 - fx * W)), mt = Hc < avail ? Math.round((avail - Hc) / 2) : Math.max(vis - Hc, Math.min(0, vis / 2 - fy * Hc));
+      cv.style.width = Math.round(W) + 'px'; cv.style.height = Math.round(Hc) + 'px'; cv.style.marginLeft = Math.round(ml) + 'px'; cv.style.marginTop = Math.round(mt) + 'px';
+    } else {
+      const mx = ig ? Math.round(innerHeight * (G.view === 'map' ? (innerHeight < 760 ? 0.24 : 0.29) : (innerHeight < 760 ? 0.28 : 0.34))) : 1e9;
+      const k = Math.min(1, mx / full);
+      cv.style.width = Math.round(CW * k) + 'px'; cv.style.height = Math.round(full * k) + 'px'; cv.style.marginTop = '0px'; cv.style.marginLeft = ''; wrap.style.height = '';
+    } }
   TW = Math.max(18, Math.floor(LW * 0.84 / N / 2) * 2); TH = TW / 2;
   OX = Math.round(LW / 2); OY = 66;
 }
@@ -2944,3 +2963,6 @@ function layoutScreens() {
   if ($('#tItems')) watchPages($('#tItems'), () => 'town:' + (typeof TV !== 'undefined' && TV ? TV.cat : ''));
 }
 setTimeout(layoutScreens, 0);
+
+$('#drawerBtn').addEventListener('click', () => { G.drawer = !G.drawer; renderGame(); setTimeout(resize, 0); });
+$('#mapAllBtn').addEventListener('click', e => { e.stopPropagation(); G.mapAll = !G.mapAll; renderGame(); resize(); });
