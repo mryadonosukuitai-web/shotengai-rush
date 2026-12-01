@@ -45,6 +45,10 @@ const RECIPES = {
   'start_dagashi': ['駄菓子セット', '', 3, 100], 'dag_ramune': ['ラムネ箱買い', '', 6, 200], 'dag_kuji': ['くじ引き大人買い', '', 8, 300],
   'start_record': ['中古レコード', '', 3, 100], 'rec_cassette': ['カセット', '', 6, 200], 'rec_new': ['新譜レコード', '', 8, 300],
   'start_salon': ['カット', '', 3, 100], 'salon_color': ['カラー', '', 6, 220], 'salon_spa': ['ヘッドスパ', '', 8, 300],
+  'start_taiyaki': ['つぶあんたい焼き', '', 3, 100], 'tai_custard': ['カスタードたい焼き', '', 6, 190], 'tai_matcha': ['抹茶たい焼き', '', 8, 270],
+  'start_curry': ['カレーライス', '', 3, 110], 'curry_aigake': ['あいがけカレー', '', 6, 220], 'curry_naan': ['スパイスカレーとナン', '', 8, 310],
+  'start_furugi': ['古着ネルシャツ', '', 3, 100], 'furu_aloha': ['ヴィンテージアロハ', '', 6, 210], 'furu_denim': ['ヴィンテージデニム', '', 8, 310],
+  'start_photo': ['記念写真', '', 3, 100], 'photo_film': ['フィルム撮影', '', 6, 190], 'photo_album': ['アルバムづくり', '', 8, 260],
 };
 const FAIL = ['ふしぎな料理', '', 1, 150];
 // 商店街プロジェクト（みんなで出資して建てる）
@@ -75,7 +79,7 @@ const DECOR = [
 // ジャンル専用の★★★（ガチャだけで出る・金色）
 const GOLD = {bakery:{base:'shelf', name:'金のパン棚'}, cafe:{base:'g_cafe_poster', name:'金の看板'}, ramen:{base:'g_ramen_sign', name:'金のちょうちん'}, korean:{base:'g_korean_neon', name:'金のネオン'}, wagashi:{base:'d_cat', name:'金の招き猫'}};
 for (const g in GOLD) DECOR.push({id:'gold_' + g, name:GOLD[g].name, cost:0, cute:6, gold:true, text:'ガチャの★★★でしか出ない'});
-const GSUF = {bakery:['', 'ベーカリー'], cafe:['カフェ・', ''], ramen:['', '亭'], korean:['', '食堂'], wagashi:['', '堂'], onsen:['', 'の湯'], sauna:['サウナ', ''], takoyaki:['たこ焼き', ''], izakaya:['居酒屋', ''], dagashi:['駄菓子の', ''], record:['', 'レコード'], salon:['ヘアサロン', '']};
+const GSUF = {bakery:['', 'ベーカリー'], cafe:['カフェ・', ''], ramen:['', '亭'], korean:['', '食堂'], wagashi:['', '堂'], onsen:['', 'の湯'], sauna:['サウナ', ''], takoyaki:['たこ焼き', ''], izakaya:['居酒屋', ''], dagashi:['駄菓子の', ''], record:['', 'レコード'], salon:['ヘアサロン', ''], taiyaki:['たい焼き', ''], curry:['', 'カレー'], furugi:['古着の', ''], photo:['', '写真館']};
 function autoShop(g, nm) { const f = GSUF[g] || ['', '商店']; return (f[0] + (nm || 'たろう') + f[1]).slice(0, 10); }
 // 店のランク（その試合の売上の合計で上がる）と、壁に増える「証」
 const GROW = [['屋台', 0, ''], ['町の店', 30000, '雑誌の切り抜き'], ['人気店', 100000, 'サイン色紙'], ['行列店', 200000, '表彰状'], ['商店街の顔', 320000, '金の看板']];
@@ -155,11 +159,15 @@ const GENRES = [
   {id:'dagashi', name:'駄菓子屋', icon:'', look:'b_dagashi', start:'start_dagashi', sp:['dag_ramune', 'dag_kuji'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
   {id:'record', name:'レコード屋', icon:'', look:'b_record', start:'start_record', sp:['rec_cassette', 'rec_new'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
   {id:'salon', name:'美容室', icon:'', look:'b_salon', start:'start_salon', sp:['salon_color', 'salon_spa'], noWaste:true, text:'仕込みは薬剤。腐りにくい（捨てるのは2割だけ）'},
+  {id:'taiyaki', name:'たい焼き屋', icon:'', look:'b_taiyaki', start:'start_taiyaki', sp:['tai_custard', 'tai_matcha'], fast:true, text:'焼くのが速い。行列をどんどんさばける'},
+  {id:'curry', name:'カレー屋', icon:'', look:'b_curry', start:'start_curry', sp:['curry_aigake', 'curry_naan'], steady:true, text:'常連がつく。日がたつほどお客が増える'},
+  {id:'furugi', name:'古着屋', icon:'', look:'b_furugi', start:'start_furugi', sp:['furu_aloha', 'furu_denim'], noWaste:true, text:'服は腐らない（捨てるのは2割だけ）'},
+  {id:'photo', name:'写真館', icon:'', look:'b_photo', start:'start_photo', sp:['photo_film', 'photo_album'], spill:true, text:'お客が集まりやすい。撮影帰りのお客が近所の店にも流れる'},
 ];
 const GP = id => GENRES.find(g => g.id === id) || {};
 // 大口注文の分担に使う「系統」
-const CATS = {パン:['start_bread', 'wheat+egg', 'wheat+milk', 'wheat+meat', 'wheat+fruit', 'wheat+cheese'], スイーツ:['start_cafe', 'start_wagashi', 'egg+milk', 'milk+fruit', 'milk+cheese', 'fruit+rice']};
-function catOf(k) { for (const c in CATS) if (CATS[c].includes(k)) return c; if (/^(start_(onsen|sauna|dagashi|record|salon)|onsen_|sauna_(oropo|loyly)|dag_|rec_|salon_)/.test(k)) return 'お楽しみ'; return '食事'; }
+const CATS = {パン:['start_bread', 'wheat+egg', 'wheat+milk', 'wheat+meat', 'wheat+fruit', 'wheat+cheese'], スイーツ:['start_cafe', 'start_wagashi', 'egg+milk', 'milk+fruit', 'milk+cheese', 'fruit+rice', 'start_taiyaki', 'tai_custard', 'tai_matcha']};
+function catOf(k) { for (const c in CATS) if (CATS[c].includes(k)) return c; if (/^(start_(onsen|sauna|dagashi|record|salon|furugi|photo)|onsen_|sauna_(oropo|loyly)|dag_|rec_|salon_|furu_|photo_)/.test(k)) return 'お楽しみ'; return '食事'; }
 const EVENTS = [
   {id:'none', name:'ふつうの日', text:'お客の数も値段の感じ方もいつもどおり。ニワトリも逮捕されてない平和な日。'},
   {id:'sunny', name:'晴れの週末', text:'全員外に出たがってる。客が30%増える。仕込みは足りてるか！？', lam:1.3},
@@ -253,7 +261,8 @@ class Host {
         const free = GENRES.filter(g => !this.shops.some(x => x.genre === g.id));
         const fg = (free[Math.floor(Math.random() * free.length)] || GENRES[0]).id;
         const BN = {bakery:['ゆか', 'こむぎ亭'], cafe:['みお', 'カフェ・ことり'], ramen:['たくや', 'まんぷくラーメン'], korean:['けんた', 'ソウル食堂'], wagashi:['あや', 'ほっこり堂'],
-          onsen:['しずか', 'ゆけむり湯'], sauna:['ととのう', 'サウナ北風'], takoyaki:['まさる', 'たこ八'], izakaya:['ごろう', '居酒屋 ほろよい'], dagashi:['はな', 'まるや駄菓子店'], record:['じん', 'レコード 針音'], salon:['りな', 'ヘアサロン こもれび']};
+          onsen:['しずか', 'ゆけむり湯'], sauna:['ととのう', 'サウナ北風'], takoyaki:['まさる', 'たこ八'], izakaya:['ごろう', '居酒屋 ほろよい'], dagashi:['はな', 'まるや駄菓子店'], record:['じん', 'レコード 針音'], salon:['りな', 'ヘアサロン こもれび'],
+          taiyaki:['こうた', 'たい焼き ふくふく'], curry:['ひかる', 'スパイスカレー 夕焼け'], furugi:['かい', '古着屋 ポケット'], photo:['まどか', '写真館 あおぞら']};
         const [nm, sh] = BN[fg];
         const color = COLORS.find(c => !this.shops.some(x => x.color === c));
         this.newShop({key:'', conn:null, name:nm, shop:sh, color, bot:true, genre:fg});
@@ -638,7 +647,7 @@ class Host {
       const fxU = (s.fx || []).reduce((a, f) => a + f.u, 0);
       const cute = (s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0);
       const rb = this.rankPos ? (this.rankPos[s.id] === 1 ? -0.15 : this.rankPos[s.id] === live.length ? 0.2 : 0) : 0;
-      const u = (s.bot ? -0.5 : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.25 : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1)
+      const u = (s.bot ? -0.5 : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.25 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1)
         - 1.8 * sens * (s.price / mi.ref - 1) - 0.12 * s.queue;
       const e = Math.exp(clamp(u, -8, 8)); opts.push([s, e]); sum += e;
     }
@@ -1257,7 +1266,8 @@ const GWORDS = (() => {
   const bath = svc('タオル', '満員', '人分', '備品', '技術', '利用', '用意', '用意した', 'タオルを準備中…', 'タオルを用意する');
   const shop = svc('在庫', '売り切れ', '個', '仕入れ', '目利き', '購入', '入荷', '入荷した', '入荷中…', '在庫を入荷する');
   return {onsen:bath, sauna:bath, salon:svc('予約枠', '予約いっぱい', '枠', '薬剤', '技術', '利用', '枠を足す', '枠を足した', '予約枠を準備中…', '予約枠を用意する'),
-    record:Object.assign({}, shop, {unit:'枚'}), dagashi:shop};
+    record:Object.assign({}, shop, {unit:'枚'}), dagashi:shop, furugi:Object.assign({}, shop, {unit:'着'}),
+    photo:svc('撮影枠', '予約いっぱい', '枠', 'フィルム', '腕前', '利用', '枠を足す', '枠を足した', '撮影枠を準備中…', '撮影枠を用意する')};
 })();
 function viewGenre() { const st = G.st; if (!st || !st.shops) return ''; const s = (G.peek && st.shops.find(x => x.id === G.peek)) || me(); return s ? s.genre : ''; }
 function tx(str, g = viewGenre()) { const W = GWORDS[g]; if (!W || typeof str !== 'string') return str; for (const [a, b] of W.list) str = str.split(a).join(b); return W.unit === '個' ? str : str.replace(/(\d)個/g, '$1' + W.unit); }
@@ -1841,15 +1851,19 @@ const GVOICE = {
   dagashi:{ok:['当たった！', 'なつかしい〜', 'ラムネしゅわっ'], c5:['100円で子どもに戻れた', 'くじ3回連続で当たり', '大人買いしてしまった'], c3:['ハズレ…でも楽しい'], c1:['駄菓子なのに高い…']},
   record:{ok:['掘り出し物！', 'ジャケ買い', '針を落とす音〜'], c5:['10年探してた1枚', 'ジャケットだけで部屋に飾れる', 'また掘りに来る'], c3:['B面のほうがよかった'], c1:['サブスクで聴ける…']},
   salon:{ok:['かわいくなった！', 'さっぱり〜', '別人みたい'], c5:['鏡の自分に惚れた', '明日みんなに自慢する', 'ヘッドスパで寝落ちした'], c3:['思ってたのと少しちがう'], c1:['この値段なら1000円カットで…']},
+  taiyaki:{ok:['しっぽまであんこ！', 'あつあつ〜', '頭から食べる派'], c5:['しっぽの先まであんこが入ってた', '皮がパリッパリ', '3匹目に手が伸びた'], c3:['ふつうのたい焼き'], c1:['あんこが行方不明…']},
+  curry:{ok:['スパイスきた〜', '汗が止まらん', 'ルーが沼'], c5:['毎日でもいける', '辛さの奥に甘みがある', 'ナンがでかすぎる'], c3:['家のカレーと互角'], c1:['ルーがシャバシャバ…']},
+  furugi:{ok:['掘り出し物！', 'この色落ち最高', 'サイズぴったり'], c5:['世界に1着だけの服', '明日これ着ていく', '友だちに自慢できる'], c3:['ちょっと大きかった'], c1:['新品より高い…']},
+  photo:{ok:['はい、チーズ！', '盛れた〜', '記念になった'], c5:['家宝にする', '人生でいちばん盛れた', '家族全員いい顔してる'], c3:['目つぶった気がする'], c1:['スマホでよかったかも…']},
 };
 // 客層×ジャンルの組み合わせだけの、ひとこと
 const TYSP = {
   'おばあちゃん|sauna':'80年生きて初めてととのった', 'おばあちゃん|record':'若いころに聴いた曲だよ', 'おばあちゃん|salon':'まだまだいけるねえ', 'おばあちゃん|dagashi':'わたしの時代は5円だったよ', 'おばあちゃん|korean':'辛いけど若返った気がする',
-  '会社員|sauna':'仕事のこと全部忘れた', '会社員|izakaya':'部長の話でもう一杯', '会社員|ramen':'昼休み、ギリ間に合う', '会社員|cafe':'ここが本当のオフィス', '会社員|onsen':'有給とってよかった',
-  '学生|izakaya':'（ソフトドリンクで）乾杯！', '学生|dagashi':'おこづかい全部使った', '学生|salon':'これで明日から人気者', '学生|takoyaki':'部活帰りはこれ',
-  '家族連れ|izakaya':'子どもはジュースで乾杯', '家族連れ|dagashi':'親のほうが夢中になった', '家族連れ|onsen':'子どもが泳ごうとしてた', '家族連れ|bakery':'子どもがメロンパン2個目',
-  'カップル|onsen':'次は泊まりで来よう', 'カップル|record':'ふたりの曲が見つかった', 'カップル|salon':'似合うって言われた', 'カップル|cafe':'写真100枚撮った', 'カップル|sauna':'別々に入って同時に出てきた',
-  '観光客|onsen':'日本に来てよかった', '観光客|takoyaki':'本場より好きかも', '観光客|wagashi':'食べるのがもったいない', '観光客|record':'シティポップ見つけた',
+  '会社員|sauna':'仕事のこと全部忘れた', '会社員|curry':'午後の会議も戦える', '会社員|izakaya':'部長の話でもう一杯', '会社員|ramen':'昼休み、ギリ間に合う', '会社員|cafe':'ここが本当のオフィス', '会社員|onsen':'有給とってよかった',
+  '学生|izakaya':'（ソフトドリンクで）乾杯！', '学生|dagashi':'おこづかい全部使った', '学生|salon':'これで明日から人気者', '学生|takoyaki':'部活帰りはこれ', '学生|taiyaki':'部活帰りの2匹目', '学生|furugi':'おこづかいで1着ゲット',
+  '家族連れ|izakaya':'子どもはジュースで乾杯', '家族連れ|photo':'七五三の写真これで決まり', '家族連れ|dagashi':'親のほうが夢中になった', '家族連れ|onsen':'子どもが泳ごうとしてた', '家族連れ|bakery':'子どもがメロンパン2個目',
+  'カップル|onsen':'次は泊まりで来よう', 'カップル|photo':'ふたりの写真が増えた', 'カップル|furugi':'おそろいで買った', 'カップル|record':'ふたりの曲が見つかった', 'カップル|salon':'似合うって言われた', 'カップル|cafe':'写真100枚撮った', 'カップル|sauna':'別々に入って同時に出てきた',
+  '観光客|onsen':'日本に来てよかった', '観光客|takoyaki':'本場より好きかも', '観光客|wagashi':'食べるのがもったいない', '観光客|record':'シティポップ見つけた', '観光客|photo':'国に帰って自慢する', '観光客|taiyaki':'魚なのに甘い！',
 };
 // ノリ全開の常連（語尾が「ぜー」「べー」、テンションで押し切る）
 const HYPE = {
@@ -1869,6 +1883,10 @@ const HYPE = {
   dagashi:['くじ当たったぜー！', 'ラムネで乾杯するべー！', '駄菓子買いすぎて逮捕されてるw', '大人買いブッチギレ〜〜！！'],
   record:['これさえ聴いてれば間違いない！！', 'かなりかっけぇよ〜', 'プレイリスト作るぜー！', 'また面白いのあったら掘るわwww'],
   salon:['かなりかっけぇよ〜！！', '髪型ブッチギレ〜〜！！', 'これでライブいけるぜー！', '別人すぎて逮捕されてるw'],
+  taiyaki:['しっぽまであんこ詰まってるぜー！', 'たい焼き乗りまわそーぜー！', '頭から食うべー！', 'あんこでブッチギレ〜〜！！'],
+  curry:['汗だくでブッチギレ〜〜！！', 'ナンでかすぎて逮捕されてるw', 'おかわり参戦するぜー！', 'スパイスかなりかっけぇよ〜'],
+  furugi:['この服かなりかっけぇよ〜！！', '全身古着で行くべー！', '掘り出しすぎて財布が仮眠してるw', 'ヴィンテージでブッチギレ〜〜！！'],
+  photo:['盛れすぎてブッチギレ〜〜！！', '全員で撮るべー！', 'キメ顔参戦するぜー！', 'この写真かなりかっけぇよ〜'],
 };
 function voiceFor(T, g, st, ratio) {
   // 客層ごとの口調6割＋ノリ全開4割。サウナや美容室では食べ物の言葉を出さない
@@ -2255,9 +2273,9 @@ function makeGold() {
     const im = new Image(); im.src = c.toDataURL(); ART.img['gold_' + g] = im; }
 }
 (function loadArt() {
-  const names = ['map_base.jpg', 'b_shut1.png', 'b_shut2.png', 'b_bakery.png', 'b_cafe.png', 'b_ramen.png', 'b_korean.png', 'b_wagashi.png', 'b_veg.png', 'b_book.png', 'b_bath.png', 'b_game.png', 'b_flower.png', 'b_sauna.png', 'b_takoyaki.png', 'b_izakaya.png', 'b_dagashi.png', 'b_record.png', 'b_salon.png', 'b_laundry.png', 'b_onsen.png',
+  const names = ['map_base.jpg', 'b_shut1.png', 'b_shut2.png', 'b_bakery.png', 'b_cafe.png', 'b_ramen.png', 'b_korean.png', 'b_wagashi.png', 'b_veg.png', 'b_book.png', 'b_bath.png', 'b_game.png', 'b_flower.png', 'b_sauna.png', 'b_takoyaki.png', 'b_izakaya.png', 'b_dagashi.png', 'b_record.png', 'b_salon.png', 'b_taiyaki.png', 'b_curry.png', 'b_furugi.png', 'b_photo.png', 'b_laundry.png', 'b_onsen.png',
     ...[...FRAMES].flatMap(c => FR_NAMES.map(f => c + '_' + f + '.png')),
-    ...DECOR.filter(x => !x.gold).map(x => x.id + '.png'), ...Object.keys(RECIPES).map(k => 'f_' + k.replace('+', '_') + '.png'), 'f_fail.png', ...['shop', 'friends', 'town', 'menu', 'staff', 'bank'].map(k => 'i_' + k + '.png'), 'm_yagura.png', 'm_takoyaki.png', 'm_statue.png', 'm_arch.png', 'g_cafe_counter.png', 'g_cafe_shelf.png', 'g_cafe_poster.png', 'g_cafe_table.png', 'g_ramen_counter.png', 'g_ramen_shelf.png', 'g_ramen_sign.png', 'g_ramen_stool.png', 'g_korean_table.png', 'g_korean_jars.png', 'g_korean_neon.png', 'g_korean_stool.png', 'g_onsen_bath.png', 'g_onsen_bandai.png', 'g_onsen_milk.png', 'g_sauna_stove.png', 'g_sauna_bench.png', 'g_sauna_cold.png', 'g_tako_stall.png', 'g_iza_grill.png', 'g_iza_shelf.png', 'g_iza_lantern.png', 'g_dag_shelf.png', 'g_dag_gacha.png', 'g_rec_shelf.png', 'g_rec_player.png', 'g_rec_poster.png', 'g_salon_chair.png', 'g_salon_shampoo.png', 'g_salon_pole.png', 'g_laundry_washer.png', 'g_towel_shelf.png', 'x_deck.png', 'x_stairs.png', 'x_parasol.png', 'x_garden.png', 'p_lantern.png', 'p_stage.png', 'p_parking.png', 'p_gate.png', 'p_tourist.png', 'p_fountain.png', 'room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
+    ...DECOR.filter(x => !x.gold).map(x => x.id + '.png'), ...Object.keys(RECIPES).map(k => 'f_' + k.replace('+', '_') + '.png'), 'f_fail.png', ...['shop', 'friends', 'town', 'menu', 'staff', 'bank'].map(k => 'i_' + k + '.png'), 'm_yagura.png', 'm_takoyaki.png', 'm_statue.png', 'm_arch.png', 'g_cafe_counter.png', 'g_cafe_shelf.png', 'g_cafe_poster.png', 'g_cafe_table.png', 'g_ramen_counter.png', 'g_ramen_shelf.png', 'g_ramen_sign.png', 'g_ramen_stool.png', 'g_korean_table.png', 'g_korean_jars.png', 'g_korean_neon.png', 'g_korean_stool.png', 'g_onsen_bath.png', 'g_onsen_bandai.png', 'g_onsen_milk.png', 'g_sauna_stove.png', 'g_sauna_bench.png', 'g_sauna_cold.png', 'g_tako_stall.png', 'g_iza_grill.png', 'g_iza_shelf.png', 'g_iza_lantern.png', 'g_dag_shelf.png', 'g_dag_gacha.png', 'g_rec_shelf.png', 'g_rec_player.png', 'g_rec_poster.png', 'g_salon_chair.png', 'g_salon_shampoo.png', 'g_salon_pole.png', 'g_tai_stall.png', 'g_tai_case.png', 'g_tai_deco.png', 'g_curry_stove.png', 'g_curry_shelf.png', 'g_curry_deco.png', 'g_furu_counter.png', 'g_furu_rack.png', 'g_furu_mirror.png', 'g_photo_camera.png', 'g_photo_light.png', 'g_photo_shelf.png', 'g_laundry_washer.png', 'g_towel_shelf.png', 'x_deck.png', 'x_stairs.png', 'x_parasol.png', 'x_garden.png', 'p_lantern.png', 'p_stage.png', 'p_parking.png', 'p_gate.png', 'p_tourist.png', 'p_fountain.png', 'room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
     ...Array.from({length:16}, (_, i) => 'c' + (i + 1) + '.png'), 's1.png', 's2.png', 's3.png', 's4.png'];
   let left = names.length;
   for (const n of names) {
@@ -2335,12 +2353,16 @@ function drawRoomArt(dt) {
     dagashi:{back:'d_niche', counter:'g_dag_shelf', shelf:'g_dag_shelf', deco:'g_dag_gacha', tint:'rgba(240,200,120,.32)'},
     record:{back:'g_rec_shelf', counter:'g_rec_player', shelf:'g_rec_poster', deco:'d_juke', tint:'rgba(90,80,140,.42)'},
     salon:{back:'g_salon_shampoo', counter:'g_salon_chair', shelf:'g_towel_shelf', deco:'g_salon_pole', tint:'rgba(230,210,230,.35)'},
+    taiyaki:{back:'g_tai_case', counter:'g_tai_stall', shelf:'g_tai_deco', deco:'d_planter', tint:'rgba(230,160,90,.30)'},
+    curry:{back:'g_curry_shelf', counter:'g_curry_stove', shelf:'g_curry_deco', deco:'d_planter', tint:'rgba(200,120,50,.36)'},
+    furugi:{back:'g_furu_mirror', counter:'g_furu_counter', shelf:'d_niche', deco:'d_planter', tint:'rgba(150,120,90,.34)'},
+    photo:{back:'g_photo_light', counter:'g_photo_shelf', shelf:'g_photo_camera', deco:'d_planter', tint:'rgba(240,220,180,.30)'},
   }[GK] || {};
   if (GI.tint) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; const Hh = 470 * k;
     poly([iso(0, 0), iso(0, 7.6), upP(iso(0, 7.6), Hh), upP(iso(0, 0), Hh)], GI.tint);
     poly([iso(0, 0), iso(7.6, 0), upP(iso(7.6, 0), Hh), upP(iso(0, 0), Hh)], GI.tint); ctx.restore(); }
   // ジャンルごとの壁（サウナは板張り、居酒屋は格子、レコード屋は濃い色など）
-  const SKIN = {sauna:['#a8693a', 0.9, 0.38, '#6b3f1f'], izakaya:['#4a2c1c', 0.55, 0.5, '#2a160c'], record:['#2c2a4a', 0.6, 0, ''], onsen:['#bfe3ef', 0.45, 0, ''], salon:['#fbeaf0', 0.5, 0, ''], dagashi:['#c99355', 0.5, 0.6, '#8a5a2b'], takoyaki:['#f6d7a8', 0.35, 0, '']}[GK];
+  const SKIN = {sauna:['#a8693a', 0.9, 0.38, '#6b3f1f'], izakaya:['#4a2c1c', 0.55, 0.5, '#2a160c'], record:['#2c2a4a', 0.6, 0, ''], onsen:['#bfe3ef', 0.45, 0, ''], salon:['#fbeaf0', 0.5, 0, ''], dagashi:['#c99355', 0.5, 0.6, '#8a5a2b'], takoyaki:['#f6d7a8', 0.35, 0, ''], taiyaki:['#f6e1b5', 0.35, 0, ''], curry:['#e9b872', 0.4, 0, ''], furugi:['#8b6b4a', 0.45, 0.5, '#5c4430'], photo:['#f3efe6', 0.4, 0, '']}[GK];
   if (SKIN) { const [col, al, sp, lc] = SKIN, Hh = 470 * k;
     const wall = (a0, a1, side, h0 = 0) => { const P = t => side ? iso(t, 0) : iso(0, t); return [upP(P(a0), h0), upP(P(a1), h0), upP(P(a1), Hh), upP(P(a0), Hh)]; };
     const pieces = [wall(0, 4.15, 0), wall(5.95, 7.6, 0), wall(4.15, 5.95, 0, Hh * 0.8), wall(0, 7.6, 1)];
@@ -2360,7 +2382,7 @@ function drawRoomArt(dt) {
   if (GK === 'bakery' || !GI.back) things.push({d:0.9 + 0.6, f:() => placeImg('oven', 1.5, 1.2, T * 1.2)});
   else things.push({d:0.9 + 0.6, f:() => placeImg(GI.back, GI.back === 'g_ramen_counter' ? 1.6 : 1.4, 1.1, T * (SZ[GI.back] || (GI.back === 'g_ramen_counter' ? 1.5 : 1.15)))});
   const img = k => ART.img[k] ? k : null;
-  const SZ = {g_onsen_bath:1.6, g_onsen_bandai:1.3, g_onsen_milk:0.9, g_towel_shelf:0.9, g_sauna_bench:1.5, g_sauna_stove:0.9, g_sauna_cold:1.1, g_tako_stall:1.6, g_iza_grill:1.4, g_iza_shelf:1.3, g_iza_lantern:0.6, g_dag_shelf:1.2, g_dag_gacha:0.6, g_rec_shelf:1.3, g_rec_player:1.1, g_rec_poster:0.7, g_salon_chair:1.3, g_salon_shampoo:1.3, g_salon_pole:0.45, d_board:0.6};
+  const SZ = {g_onsen_bath:1.6, g_onsen_bandai:1.3, g_onsen_milk:0.9, g_towel_shelf:0.9, g_sauna_bench:1.5, g_sauna_stove:0.9, g_sauna_cold:1.1, g_tako_stall:1.6, g_iza_grill:1.4, g_iza_shelf:1.3, g_iza_lantern:0.6, g_dag_shelf:1.2, g_dag_gacha:0.6, g_rec_shelf:1.3, g_rec_player:1.1, g_rec_poster:0.7, g_salon_chair:1.3, g_salon_shampoo:1.3, g_salon_pole:0.45, d_board:0.6, g_tai_stall:1.6, g_tai_case:1.3, g_tai_deco:0.9, g_curry_stove:1.5, g_curry_shelf:1.3, g_curry_deco:0.9, g_furu_counter:1.6, g_furu_mirror:1.2, g_furu_rack:1.3, g_photo_light:1.4, g_photo_shelf:1.5, g_photo_camera:0.9};
   things.push({d:6.0 + 0.4, f:() => placeImg(img(GI.shelf) || 'shelf', 6.55, 0.95, T * (SZ[GI.shelf] || {g_korean_neon:0.8, g_ramen_sign:0.8, d_planter:0.8}[GI.shelf] || 1.4))});
   if (img(GI.counter)) {
     things.push({d:1.4 + 2.6, f:() => placeImg(GI.counter, 1.9, 3.75, T * (SZ[GI.counter] || (GI.counter === 'g_ramen_shelf' ? 1.2 : GI.counter === 'g_korean_table' ? 1.4 : 1.75)), 0, GI.counter === 'g_cafe_counter')});
@@ -2373,8 +2395,8 @@ function drawRoomArt(dt) {
   }});
   if (img(GI.deco)) things.push({d:2.4 + 6.0, f:() => placeImg(GI.deco, 2.4, 6.1, T * (SZ[GI.deco] || (GI.deco === 'd_planter' ? 0.7 : 0.75)))});
   things.push({d:1.5 + 4.1, f:() => placeImg('register', 1.75, 4.45, T * 0.72)});
-  const SEATK = {sauna:['g_sauna_bench', 'g_sauna_bench', 'g_sauna_bench'], onsen:['g_onsen_bath', 'g_onsen_bath', 'g_sauna_bench'], salon:['g_salon_chair', 'g_salon_chair', 'g_salon_chair'], record:['g_rec_shelf', 'g_rec_player', 'g_rec_shelf'], dagashi:['g_dag_shelf', 'g_dag_gacha', 'g_dag_shelf']}[GK];
-  const SEATW = {g_sauna_bench:1.25, g_onsen_bath:1.45, g_salon_chair:1.05, g_rec_shelf:1.05, g_rec_player:0.9, g_dag_shelf:1.0, g_dag_gacha:0.55};
+  const SEATK = {sauna:['g_sauna_bench', 'g_sauna_bench', 'g_sauna_bench'], onsen:['g_onsen_bath', 'g_onsen_bath', 'g_sauna_bench'], salon:['g_salon_chair', 'g_salon_chair', 'g_salon_chair'], record:['g_rec_shelf', 'g_rec_player', 'g_rec_shelf'], dagashi:['g_dag_shelf', 'g_dag_gacha', 'g_dag_shelf'], furugi:['g_furu_rack', 'g_furu_rack', 'g_furu_rack']}[GK];
+  const SEATW = {g_sauna_bench:1.25, g_onsen_bath:1.45, g_salon_chair:1.05, g_rec_shelf:1.05, g_rec_player:0.9, g_dag_shelf:1.0, g_dag_gacha:0.55, g_furu_rack:1.05};
   ART_SPOTS.tables.slice(0, nTables(s.reno)).forEach(([tx, ty], ti) => {
     if (SEATK) { const n = SEATK[ti]; if (img(n)) things.push({d:tx + ty + 0.1, f:() => placeImg(n, tx + 0.4, ty + 0.4, T * SEATW[n])}); return; }
     const st1 = img(GI.stool) || 'stool';
@@ -2396,7 +2418,7 @@ function drawRoomArt(dt) {
   things.push({d:6.6 + 2.6, f:() => placeImg('plant', 6.65, 2.65, T * 0.95)});
   if (s.reno >= 3 && !SEATK) [[2.75, 3.0], [2.95, 3.9]].forEach(([x, y]) => things.push({d:x + y, f:() => placeImg(GI.stool || 'stool', x, y, T * 0.4)}));
   if (s.reno >= 4) { things.push({d:12.4, f:() => bgImg('x_garden', 1150, 1010, 150)});
-    const TF = {onsen:['g_onsen_bath', 260], sauna:['g_sauna_bench', 230], izakaya:['g_iza_grill', 200], salon:['plant', 130], record:['plant', 130], dagashi:['g_dag_gacha', 110]}[GK];
+    const TF = {onsen:['g_onsen_bath', 260], sauna:['g_sauna_bench', 230], izakaya:['g_iza_grill', 200], salon:['plant', 130], record:['plant', 130], dagashi:['g_dag_gacha', 110], furugi:['g_furu_rack', 150], photo:['g_photo_light', 170], curry:['g_curry_deco', 150]}[GK];
     things.push({d:13.2, f:() => TF ? bgImg(TF[0], 1005, 1150, TF[1]) : bgImg('x_parasol', 1000, 1150, 200)}); }
   if (s.reno >= 5) things.push({d:20, f:() => { const x = 375 * k, y = 1160 * k; ctx.fillStyle = '#6b4226'; ctx.fillRect(x - 17, y - 8, 34, 15); ctx.fillStyle = '#ffd96b'; ctx.fillRect(x - 16, y - 7, 32, 13); ctx.fillStyle = '#4a2f1b'; ctx.font = '7px "DotGothic16",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('2階席↑', x, y + 2.5); }});
   if (s.reno >= 4) things.push({d:3.6 + 0.4, f:() => placeImg('plant', 3.4, 0.55, T * 0.8)});
@@ -2410,7 +2432,7 @@ function drawRoomArt(dt) {
   for (const [lx, ly] of lamps) { const [x, y] = iso(lx, ly); const ly2 = y - 40; ctx.fillStyle = '#4a2f1b'; ctx.fillRect(x - 0.4, ly2 - 8, 0.8, 8); drawImg(lampImg, x, ly2, T * (lampImg === 'lamp' ? 0.4 : 0.3)); }
   // 湯気
   const ov = iso(0.85, 0.75);
-  if (open && ['bakery', 'ramen', 'onsen', 'sauna', 'takoyaki', 'izakaya'].includes(GK) && Math.random() < (bakeT > 0 ? 0.7 : 0.25)) steam.push({x:ov[0] + (Math.random() - 0.5) * 6, y:ov[1] - 40 * k / 0.15, t:0});
+  if (open && ['bakery', 'ramen', 'onsen', 'sauna', 'takoyaki', 'izakaya', 'taiyaki', 'curry'].includes(GK) && Math.random() < (bakeT > 0 ? 0.7 : 0.25)) steam.push({x:ov[0] + (Math.random() - 0.5) * 6, y:ov[1] - 40 * k / 0.15, t:0});
   for (const p of steam) { p.t += dt; p.y -= dt * 10; p.x += Math.sin(p.t * 4 + p.y) * dt * 4; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.8 - p.t * 0.5)})`; ctx.fillRect(Math.round(p.x * 2) / 2, Math.round(p.y * 2) / 2, 1.5, 1.5); }
   steam = steam.filter(p => p.t < 1.6);
   if (!open && !G.snapClean) { ctx.fillStyle = 'rgba(50,35,70,.25)'; ctx.fillRect(0, 0, LW, LH); }
@@ -2442,7 +2464,7 @@ function artPerson(a, scale) {
   if (a.st === 'eat') {
     const top = y - h * 0.74 - 3; ctx.save(); ctx.beginPath(); ctx.rect(x - w, top - 2, w * 2, h * 0.74 + 2); ctx.clip();
     drawImg(name, x, top, w, a.flip); ctx.restore();
-    if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
+    if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record', 'furugi', 'photo', 'dagashi'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
       if (t0) { const [cx, cy] = iso((t0[0] + 0.35 + a.seat[0]) / 2, (t0[1] + 0.35 + a.seat[1]) / 2); const fk = 'f_' + menu(a.order).fk; if (ART.img[fk]) drawImg(fk, cx, cy - h * 0.55, w * 0.5); } }
   } else drawImg(name, x, y - h - bob, w, a.flip);
 }
@@ -2458,7 +2480,7 @@ function artPersonFr(a, scale) {
   if (a.st === 'eat') {
     const hop = a.react === 'joy' && a.reactT > 0 ? Math.abs(Math.sin(animTime * 10)) * 2.5 : 0;
     drawImg(fn, x, y - h - 2 - hop, w, a.flip);
-    if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
+    if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record', 'furugi', 'photo', 'dagashi'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
       if (t0) { const [cx, cy] = iso((t0[0] + 0.35 + a.seat[0]) / 2, (t0[1] + 0.35 + a.seat[1]) / 2); const fk = 'f_' + menu(a.order).fk; if (ART.img[fk]) drawImg(fk, cx, cy - bw * 0.9, bw * 0.5); } }
   } else drawImg(fn, x, y - h, w, a.flip);
 }
@@ -2596,7 +2618,7 @@ function drawMap(dt) {
   mapWalkers = mapWalkers.filter(a => !a.gone);
   items.sort((a, b) => a.y - b.y).forEach(t => t.f());
   // 湯気：ラーメン屋・サウナ・温泉・パン屋・居酒屋・たこ焼き屋・カフェの屋根から
-  const STEAMY = {ramen:1, sauna:1.3, onsen:1.3, bakery:0.8, izakaya:0.8, takoyaki:0.9, cafe:0.6};
+  const STEAMY = {ramen:1, sauna:1.3, onsen:1.3, bakery:0.8, izakaya:0.8, takoyaki:0.9, cafe:0.6, taiyaki:0.8, curry:0.9};
   for (const d of lotsDrawn) { const gk = d.L.shop && (st.shops.find(x => x.id === d.L.shop.id) || {}).genre; const r = STEAMY[gk] || 0; if (r && Math.random() < dt * 2.2 * r) FX.steam.push({x:d.x + (d.i < 5 ? 1 : -1) * d.W * 0.18 + (Math.random() - 0.5) * 4, y:d.y - d.H * 0.9, t:0, s:0.6 + Math.random() * 0.6}); }
   for (const p of FX.steam) { p.t += dt; p.y -= 7 * dt; p.x += Math.sin(p.t * 2 + p.s * 5) * 3 * dt + 2 * dt; const a = 0.45 * (1 - p.t / 2.6); ctx.fillStyle = `rgba(255,255,255,${Math.max(0, a).toFixed(3)})`; const z = 1.2 + p.t * 1.6 * p.s; ctx.beginPath(); ctx.arc(p.x, p.y, z, 0, 7); ctx.fill(); }
   FX.steam = FX.steam.filter(p => p.t < 2.6);
