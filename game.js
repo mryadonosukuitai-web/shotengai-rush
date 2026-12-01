@@ -1381,6 +1381,8 @@ function renderGame() {
   $('#tut').style.display = tut ? 'block' : 'none'; $('#tut').classList.toggle('top', !!tut); $('#tut').style.padding = tut.startsWith('<') ? '6px 8px' : ''; setHTML($('#tut'), tut.replace(/^[①②③] /, ''));
   if (G.tutStep && G.tutStep < 3 && curTab !== 'shop') curTab = 'shop';
   const pk = G.peek && st.shops.find(x => x.id === G.peek);
+  document.body.classList.toggle('tabfull', !pk && curTab !== 'shop');
+  if (G.lastTab !== curTab) { G.lastTab = curTab; $('#panel').scrollTop = 0; }
   $('#tabs').style.display = pk ? 'none' : ''; setHTML($('#panel'), pk ? peekHTML(pk, s, st) : (G.tutStep ? '' : tabHelpHTML(curTab)) + (curTab === 'shop' ? (G.tutStep ? '' : nextHint(s, st)) + readyHTML(s, st) : '') + panelHTML(curTab, s, st));
 }
 // ===== はじめての人向けの説明 =====
@@ -1395,7 +1397,7 @@ function tabHelpHTML(k) {
   if (k === 'shop') return '';
   const t = TAB_HELP[k]; if (!t) return '';
   const n = (TABS.find(x => x[0] === k) || [])[2] || '';
-  if (!seenTab(k) || G.helpOpen === k) return `<div class="tabhelp"><b>「${n}」タブって？</b>${t}<button onclick="G.helpOpen=null;markTab('${k}')">わかった</button></div>`;
+  if (!seenTab(k) || G.helpOpen === k) return `<div class="tabhelp"><span>${t}</span><button onclick="G.helpOpen=null;markTab('${k}')">OK</button></div>`;
   return `<div class="tabq" onclick="G.helpOpen='${k}';renderGame()">？このタブって</div>`;
 }
 // 仕込みのおすすめ数（決算の「あしたの作戦」と同じ考え方。1日目は人数から目安）
@@ -1522,12 +1524,11 @@ function panelHTML(tab, s, st) {
       const rk = [...st.shops].sort((a, b) => score(b) - score(a));
       const rankOfId = id => rk.findIndex(x => x.id === id) + 1;
       const lastDay = st.day === DAYS || (st.ph === 'report' && st.day === DAYS - 1);
-      return `<div class="note">ちょっかい・おたすけは<b>1日3回まで（あと${left}回）</b>。やられた側の画面にも大きく出る。${lastDay ? '<br><b>最終日は包囲網：1位の店へのちょっかいが半額！</b>' : ''}</div>` + others.map(x => `<div class="win" style="margin:8px 0 0"><div class="ttl"><span class="ell" style="max-width:70%"><span class="chip" style="background:${x.color}"></span>${esc(x.shop)} <span style="font-size:11px">${esc(x.name)}${x.bot ? '' : ''}</span></span><span>${rankOfId(x.id) === 1 ? '' : ''}${rankOfId(x.id)}位</span></div><div class="bd" style="padding:8px">
-          <div class="note">看板 ${menu(x.cur).ic}${esc(menu(x.cur).name)}　${yen(x.price)}　人気${Math.round(x.rep * 100)}　今日${x.d.sold}個${x.stock === 0 ? '　<span class="neg">品切れ中！</span>' : ''}${x.queue >= 5 ? '　行列' + x.queue + '人' : ''}</div>
-          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px">${Object.entries(TEASES).map(([k, T]) => `<button class="pbtn ${T.bad ? '' : 'sub'}" style="margin:0;padding:6px 0;font-size:11px" data-a="tease" data-k2="${k}" data-to="${x.id}" ${left <= 0 || x.bankrupt ? 'disabled' : ''}>${T.icon}<small>${T.name}<br>${T.cost ? yen(teaseCost(T, s, st.shops, x, st.day === DAYS)) : '無料'}</small></button>`).join('')}</div>
-          <div class="grid2" style="margin-top:6px"><button class="pbtn sub" style="margin:0;padding:6px 0;font-size:12px" data-a="peek" data-to="${x.id}">お店をのぞく</button><button class="pbtn sub" style="margin:0;padding:6px 0;font-size:12px" data-a="like" data-to="${x.id}" ${(x.likedToday || []).includes(String(s.id)) ? 'disabled' : ''}>いいね（${x.likes || 0}）</button></div>
-        </div></div>`).join('') +
-        `<div class="note" style="margin-top:8px">客引き ¥3,000：25秒お客を横取り／うわさ ¥3,000：人気を下げる（バレると自分が下がる）／偵察 ¥2,000：レシピを1つ盗む／差し入れ ¥2,000：相手も自分も人気アップ／おすそわけ：仕込みを10個あげる</div>`;
+      // 全員を1画面に：1人＝名前の行＋ボタン1列（ちょっかい5つ＋のぞく）
+      return `<div class="frtop"><span>ちょっかい・おたすけ <b>あと${left}回</b>（1日3回）</span><button class="frq" onclick="G.frHelp=!G.frHelp;renderGame()">${G.frHelp ? 'とじる' : '？せつめい'}</button></div>${lastDay ? '<div class="frlast">最終日は包囲網：1位の店へのちょっかいが半額</div>' : ''}` +
+        (G.frHelp ? `<div class="frhelp">${Object.values(TEASES).map(T => `<div><b>${T.name}</b> ${T.cost ? yen(T.cost) : '無料'}：${esc(T.text)}</div>`).join('')}<div><b>のぞく</b>：相手のお店の中を見る</div></div>` : '') +
+        others.map(x => `<div class="frrow"><div class="frhd"><span class="chip" style="background:${x.color}"></span><b class="ell">${esc(x.shop)}</b><span class="frinfo">${rankOfId(x.id)}位・${yen(x.price)}・今日${x.d.sold}個${x.stock === 0 ? '・<span class="neg">品切れ</span>' : ''}${x.queue >= 5 ? '・行列' + x.queue : ''}</span><button class="frlike" data-a="like" data-to="${x.id}" ${(x.likedToday || []).includes(String(s.id)) ? 'disabled' : ''}>いいね${x.likes || 0}</button></div>
+          <div class="frbtns">${Object.entries(TEASES).map(([k, T]) => `<button class="${T.bad ? 'bad' : ''}" data-a="tease" data-k2="${k}" data-to="${x.id}" ${left <= 0 || x.bankrupt ? 'disabled' : ''}>${T.name}<small>${T.cost ? yen(teaseCost(T, s, st.shops, x, st.day === DAYS)) : '無料'}</small></button>`).join('')}<button data-a="peek" data-to="${x.id}">のぞく<small>お店</small></button></div></div>`).join('');
     }
     case 'rival': {
       const rk = [...st.shops].sort((a, b) => score(b) - score(a));
@@ -1547,16 +1548,16 @@ function panelHTML(tab, s, st) {
           <div style="display:flex;gap:6px;margin:4px 0">${O.parts.map(p => `<div class="st" style="flex:1;${p.c === catOf(s.cur) ? 'border-color:#f08a3c;background:#fff1c4' : ''}">${p.c}系<b>${p.got}/${p.need}</b></div>`).join('')}</div>
           <div class="note">あなたの看板は<b>${catOf(s.cur)}系</b>。自分の系統の分を10個ずつ納品（1個${yen(O.pay)}）。全部そろうと参加した店に+¥4,000＆人気アップ、街も育つ。<b>誰がどの系統を出すか相談しよう</b><br>${Object.entries(O.by).map(([id, v]) => { const x = st.shops.find(y => y.id === +id); return x ? `<span class="chip" style="background:${x.color}"></span>${esc(x.shop)} ${v}個` : ''; }).join('　') || 'まだ誰も納品してない'}</div>
           ${O.done ? '' : `<button class="pbtn go" data-a="deliver">仕込みを10個納品する<small>自分の系統+${yen(O.pay * 10)}／助っ人+${yen(O.pay * 4)}・いまの仕込み ${me().stock}個</small></button><div style="display:flex;gap:6px;margin-top:6px">${O.parts.filter(p => p.got < p.need).map(p => `<button class="pbtn sub" style="margin:0;padding:5px 0;font-size:12px" data-a="sos" data-c="${p.c}">🆘 ${p.c}系たりない</button>`).join('')}</div>`}</div></div>` : '';
-      return orderWin + `<div class="win" style="margin:0 0 10px"><div class="ttl">${stg[2]} ${stg[1]}<span>第${st.street.season}期・活性度 ${st.act}</span></div><div class="bd">
-          <div class="prog"><i style="width:${pct}%"></i></div>
-          <div class="note">${sg.next ? `次は「${sg.next[2]} ${sg.next[1]}」（活性度${sg.next[0]}）` : '最高ランク！'}<br>売上・プロジェクト・呼んだお店で上がる。<b>商店街は保存されて、次に遊ぶときも続きから</b>。</div></div></div>
-        ${facWin}
-        ${P ? `<div class="win" style="margin:0 0 10px"><div class="ttl">いまのプロジェクト：${P.icon}${P.name}</div><div class="bd">
+      return orderWin + `        ${P ? `<div class="win" style="margin:0 0 10px"><div class="ttl">いまのプロジェクト：${P.icon}${P.name}</div><div class="bd">
           <div class="note">${P.text}</div>
           <div class="prog"><i style="width:${Math.min(100, st.proj.pool / (st.proj.cost || P.cost) * 100)}%"></i></div>
           <div class="note">${yen(st.proj.pool)} / ${yen(st.proj.cost || P.cost)}</div>
           <div class="note">${byList.length ? '出してくれた人：' + byList.map(([x, v]) => `<span class="chip" style="background:${x.color}"></span>${esc(x.shop)} ${yen(v)}`).join('　') : 'まだ誰も出してない。最初の1人になろう'}</div>
           <button class="pbtn go" data-a="invest">${yen(INVEST)} 出資する<small>手元 ${yen(me().cash)}</small></button></div></div>` : `<div class="note">プロジェクトは全部完成した！</div>`}
+        ${facWin}
+<div class="win" style="margin:0 0 10px"><div class="ttl">${stg[2]} ${stg[1]}<span>第${st.street.season}期・活性度 ${st.act}</span></div><div class="bd">
+          <div class="prog"><i style="width:${pct}%"></i></div>
+          <div class="note">${sg.next ? `次は「${sg.next[2]} ${sg.next[1]}」（活性度${sg.next[0]}）` : '最高ランク！'}<br>売上・プロジェクト・呼んだお店で上がる。<b>商店街は保存されて、次に遊ぶときも続きから</b>。</div></div></div>
         <div class="note">建てたもの：${PROJECTS.map(x => st.built.includes(x.id) ? `${x.icon}${x.name}` : `<span style="opacity:.35">${x.icon}${x.name}</span>`).join('　')}${st.live ? '<br>今日はステージでライブ中！' : ''}</div>
         <div class="win" style="margin:10px 0 0"><div class="ttl">商店街まつり</div><div class="bd">
           <div class="prog"><i style="width:${Math.min(100, st.fest.pool / st.fest.target * 100)}%"></i></div>
@@ -1780,7 +1781,7 @@ function resize() {
   if (typeof ART !== 'undefined' && ART.ready) LH = (G.view === 'map' && ART.img.map_base) ? mapLH() : Math.ceil(1200 * LW / 1254);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
-  { const full = LH * SC, ig = document.body.classList.contains('ingame'); const mx = ig ? Math.round(innerHeight * (G.view === 'map' ? 0.29 : 0.34)) : 1e9; const k = Math.min(1, mx / full);
+  { const full = LH * SC, ig = document.body.classList.contains('ingame'); const mx = ig ? Math.round(innerHeight * (G.view === 'map' ? (innerHeight < 760 ? 0.24 : 0.29) : (innerHeight < 760 ? 0.28 : 0.34))) : 1e9; const k = Math.min(1, mx / full);
     cv.style.height = Math.round(full * k) + 'px'; cv.style.width = Math.round(CW * k) + 'px'; }
   TW = Math.max(18, Math.floor(LW * 0.84 / N / 2) * 2); TH = TW / 2;
   OX = Math.round(LW / 2); OY = 66;
@@ -2764,6 +2765,8 @@ function paginate(box, key0, opt = {}) {
     if (b - start > H && cur.length) { const carry = []; while (cur.length > 1 && /^(LABEL|H\d)$/.test(cur[cur.length - 1].tagName)) carry.unshift(cur.pop()); pages.push(cur); cur = carry; start = carry.length ? carry[0].getBoundingClientRect().top - bTop : t; }
     cur.push(k); }
   if (cur.length) pages.push(cur);
+  box.classList.toggle('pgscroll', items.some(k => k.offsetHeight > H));
+  if (box.classList.contains('pgscroll')) { PG[key] = 0; return; }
   if (pages.length <= 1) return;
   let p = Math.min(PG[key] || 0, pages.length - 1); PG[key] = p;
   pages.forEach((pg, i) => { if (i !== p) pg.forEach(k => { k.style.display = 'none'; k.dataset.pgh = 1; }); });
@@ -2830,8 +2833,10 @@ function layoutScreens() {
     watchPages(box, 'wait');
   }
   // --- 試合中のタブ・決算・街づくりの一覧 ---
-  watchPages($('#panel'), () => 'panel:' + curTab);
-  watchPages($('#sheetIn'), () => 'sheet:' + (sheetMode || ''), {pinLast:true});
+  // 試合中のタブはページ送りにしない（時間勝負なので、めくる手間をなくす）。入りきらない分はタブの中だけ指で動かす
+  { const P = $('#panel'), upd = () => P.classList.toggle('more', P.scrollHeight - P.scrollTop - P.clientHeight > 6);
+    P.addEventListener('scroll', upd, {passive:true}); new MutationObserver(() => requestAnimationFrame(upd)).observe(P, {childList:true}); addEventListener('resize', upd); }
+  // 決算の紙もページ送りにしない（準備の時間が減っていくので）。中だけ動かし、いちばん下のボタンはいつも見える位置に
   if ($('#tItems')) watchPages($('#tItems'), () => 'town:' + (typeof TV !== 'undefined' && TV ? TV.cat : ''));
 }
 setTimeout(layoutScreens, 0);
