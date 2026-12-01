@@ -438,6 +438,8 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 .lvb button{font-family:inherit;font-size:13px;font-weight:700;color:var(--ink);line-height:1.2;padding:5px 2px 4px;image-rendering:pixelated;background:none;border-style:solid;border-width:3px 3px 4px;border-color:transparent;border-image:url(assets/ui_btn_sub.png) 3 3 4 3 fill / 9px 9px 12px 9px}
 .lvb button small{display:block;font-size:10px;font-weight:500;opacity:.8}
 .lvb button.on{border-image-source:url(assets/ui_btn_dark.png);color:#fff3d6}
+.leavebtn{position:absolute;top:10px;left:10px;z-index:3;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink);padding:4px 10px;image-rendering:pixelated;background:none;border-style:solid;border-width:3px 3px 4px;border-color:transparent;border-image:url(assets/ui_btn_sub.png) 3 3 4 3 fill / 9px 9px 12px 9px}
+.sheetfoot{padding:0 10px 10px}.sheetfoot .grid2>:only-child{grid-column:1/-1}.sheetfoot .pbtn{margin-top:6px}.sheetfoot .grid2{margin-top:6px}.sheetfoot .grid2 .pbtn{margin:0;padding:7px 4px;font-size:14px}
 @keyframes plusy{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 </style>
 </head>
@@ -461,7 +463,7 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
       <div class="grid2"><input id="iCode" maxlength="4" placeholder="コード" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="pbtn" id="bJoin">参加</button></div>
       <div id="lmsg"></div>
     </div></div>
-    <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日（じっくりなら16日）。最後の日にいちばん稼いでた人が優勝。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
+    <div class="win"><div class="ttl">あそびかた</div><div class="bd note">5人までで、同じ商店街に1店ずつお店を出す。1日1分×8日。8日間でいちばんもうけた人が優勝。<br><b>準備（夜）</b>：右下のオレンジのボタンを押すだけ。値段と作りおきの数が自動でそろう。<br><b>営業（昼）</b>：お客が来て、勝手に売れていく。下の「まとめ会計」が光ったら押すと、行列のお客3人を一気に会計できる。<br><b>慣れてきたら</b>：メニュー開発（おいしいほど高く売れる）・スタッフ・友だちの店へのちょっかい・まちづくりへの出資（出した店にお客が寄る）。使えるものは日ごとに増えていく。</div></div>
   </div>
 
 
@@ -479,7 +481,7 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 
   <!-- 待合室 -->
   <div class="screen" id="sWait">
-    <div class="logo"><div class="t">待合室</div></div><button class="sndbtn" id="bLeave" style="position:absolute;top:10px;left:10px;font-size:13px;padding:4px 10px">◀ ホーム</button>
+    <div class="logo"><div class="t">待合室</div></div><button class="leavebtn" id="bLeave">◀ ホーム</button>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
     <div class="win"><div class="ttl">ルール（30秒で読める）</div><div class="bd" id="wRules"></div></div>
@@ -515,6 +517,6 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=181"></script>
+<script src="game.js?v=187"></script>
 </body>
 </html>
