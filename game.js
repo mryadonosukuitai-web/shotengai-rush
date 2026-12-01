@@ -1357,17 +1357,17 @@ function teamLine(st, me) {
   return '';
 }
 const PERKS = {
-  yobi:{name:'呼びこみ名人', text:'お客が寄ってくる', cost:4000, e:{u:0.08}},
-  hayate:{name:'早わざ会計', text:'さばく速さ+8%', cost:4000, e:{spd:0.08}},
-  narabi:{name:'行列のプロ', text:'行列があと3人長くても帰られない', cost:3000, e:{q:3}},
-  nebari:{name:'ねばり腰', text:'値段が高くても逃げられにくい', cost:3000, e:{sens:0.12}},
-  shiire:{name:'仕入れ上手', text:'材料代−6%', cost:4000, e:{cost:0.06}},
-  kanban:{name:'看板みがき', text:'人気がちょっと上がる（タダ。瓶コーラで磨く）', cost:0, e:{rep:0.05}},
-  chip:{name:'チップ箱', text:'売上+2%', cost:5000, e:{rev:0.02}},
-  noren:{name:'伝説ののれん', text:'お客がめちゃくちゃ寄ってくる', cost:12000, e:{u:0.2}, rare:1},
-  kami:{name:'神の手', text:'さばく速さ+25%', cost:12000, e:{spd:0.25}, rare:1},
-  renkin:{name:'材料錬金術', text:'材料代−15%', cost:10000, e:{cost:0.15}, rare:1},
-  ougon:{name:'黄金のレジ', text:'売上+5%', cost:14000, e:{rev:0.05}, rare:1},
+  yobi:{name:'呼びこみ名人', text:'お客が少し寄ってくる', cost:4000, e:{u:0.05}, item:'のぼり旗'},
+  hayate:{name:'早わざ会計', text:'さばく速さ+5%', cost:4000, e:{spd:0.05}, item:'新しいレジ'},
+  narabi:{name:'行列のプロ', text:'行列があと2人長くても帰られない', cost:3000, e:{q:2}, item:'待ち合いベンチ'},
+  nebari:{name:'ねばり腰', text:'値段が高くても逃げられにくい', cost:3000, e:{sens:0.08}, item:'手書きのおすすめ黒板'},
+  shiire:{name:'仕入れ上手', text:'材料代−4%', cost:4000, e:{cost:0.04}, item:'仕入れの木箱'},
+  kanban:{name:'看板みがき', text:'人気がちょっと上がる（タダ。瓶コーラで磨く）', cost:0, e:{rep:0.03}, item:'ピカピカの看板'},
+  chip:{name:'チップ箱', text:'売上+1.2%', cost:5000, e:{rev:0.012}, item:'チップの瓶'},
+  noren:{name:'伝説ののれん', text:'お客がかなり寄ってくる', cost:12000, e:{u:0.12}, rare:1, item:'伝説ののれん'},
+  kami:{name:'神の手', text:'さばく速さ+15%', cost:12000, e:{spd:0.15}, rare:1, item:'金の招き手'},
+  renkin:{name:'材料錬金術', text:'材料代−10%', cost:10000, e:{cost:0.1}, rare:1, item:'錬金術の大釜'},
+  ougon:{name:'黄金のレジ', text:'売上+3%', cost:14000, e:{rev:0.03}, rare:1, item:'黄金のレジ'},
 };
 const PERK_MAX = 5;
 // 下剋上カード：下の順位の店にだけ出る。安いけど当たればデカい（その場で使い切り）
@@ -2982,6 +2982,24 @@ function placeImg(name, gx, gy, w, lift = 0, flip = false) {
   drawImg(name, x, y - h - lift, w, flip);
   return h;
 }
+// 強化カードで店の中に増える物（ドット絵で描く。Lvが上がると数や大きさが増える）
+function perkThings(things, s, T) {
+  const P = s.perks || {}, u = T / 22, R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
+  const at = (gx, gy, f) => things.push({d:gx + gy, f:() => { const [x, y] = iso(gx, gy); f(x, y); }});
+  const gold = (f) => { ctx.save(); ctx.filter = 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.15)'; f(); ctx.restore(); };
+  if (P.yobi) at(5.9, 6.4, (x, y) => { R(x - u * .4, y - u * 22, u * .8, u * 22, '#6b4226'); const c = ['#e05a4f', '#4a90d9', '#f0b23c', '#5bb36a', '#c46ad1'];
+    for (let i = 0; i < Math.min(P.yobi, 3); i++) { const yy = y - u * (21 - i * 0.5) + i * 0; R(x + u * .4 + i * u * 0, yy + i * u * 6.5, u * 6, u * 6, c[i]); R(x + u * 1.2, yy + i * u * 6.5 + u * 1.5, u * 4, u * .8, '#fff8e6'); R(x + u * 1.2, yy + i * u * 6.5 + u * 3.2, u * 3, u * .8, '#fff8e6'); } });
+  if (P.narabi) at(3.8, 2.8, (x, y) => { const w = u * (12 + P.narabi * 2); R(x - w / 2, y - u * 6, w, u * 3, '#a8703f'); R(x - w / 2, y - u * 7, w, u * 1.2, '#d9a066'); R(x - w / 2, y - u * 11, w, u * 1.2, '#a8703f'); R(x - w / 2 + u, y - u * 11, u, u * 5, '#6b4226'); R(x + w / 2 - u * 2, y - u * 11, u, u * 5, '#6b4226'); R(x - w / 2 + u, y - u * 3, u * 1.2, u * 3, '#6b4226'); R(x + w / 2 - u * 2.2, y - u * 3, u * 1.2, u * 3, '#6b4226'); });
+  if (P.nebari && ART.img.d_board) things.push({d:3.1 + 0.45, f:() => placeImg('d_board', 3.1, 0.45, T * (0.45 + 0.04 * P.nebari))});
+  if (P.shiire) at(2.45, 0.5, (x, y) => { for (let i = 0; i < Math.min(P.shiire, 4); i++) { const bx = x - u * 5 + (i % 2) * u * 5.5, by = y - u * 5 - Math.floor(i / 2) * u * 5; R(bx, by, u * 5, u * 5, '#b07a45'); R(bx, by, u * 5, u * .8, '#d9a066'); R(bx + u * 2.2, by, u * .6, u * 5, '#8a5a2e'); } });
+  if (P.chip) things.push({d:9.9, f:() => { const [x, y] = iso(1.2, 3.4); const h = u * (4 + P.chip); R(x - u * 2, y - u * 16 - h, u * 4, h, 'rgba(200,235,255,.9)'); R(x - u * 2, y - u * 16 - h, u * 4, u, '#8a5a2e'); for (let i = 0; i < P.chip + 1; i++) R(x - u * 1.4 + (i % 2) * u * 1.4, y - u * 16 - u * (1.2 + i * .9), u * 1.3, u * .8, '#f0b23c'); }});
+  if (P.renkin) at(3.95, 0.55, (x, y) => { const r = u * (4 + P.renkin * .6); ctx.fillStyle = '#3a3a48'; ctx.beginPath(); ctx.ellipse(x, y - r, r * 1.1, r, 0, 0, Math.PI * 2); ctx.fill(); R(x - r * 1.1, y - r * 1.9, r * 2.2, u, '#5a5a6a'); R(x - r, y - r * 1.9 - u, r * 2, u, '#7ee07a'); if (Math.random() < .3) R(x - r / 2 + Math.random() * r, y - r * 2.4 - Math.random() * u * 4, u, u, '#b8ffb0'); });
+  if (P.kami && ART.img.d_cat) things.push({d:1.6 + 0.45, f:() => gold(() => placeImg('d_cat', 1.6, 0.45, T * (0.5 + 0.05 * P.kami)))});
+  if (P.ougon && ART.img.register) things.push({d:1.5 + 4.1 + 0.01, f:() => gold(() => placeImg('register', 1.75, 4.45, T * 0.74))});
+  if (P.hayate && !P.ougon && ART.img.register) things.push({d:1.5 + 4.1 + 0.01, f:() => { ctx.save(); ctx.filter = 'hue-rotate(160deg) saturate(1.4)'; placeImg('register', 1.75, 4.45, T * 0.72); ctx.restore(); }});
+  if (P.noren) things.push({d:20, f:() => { const [x, y] = iso(0.02, 3.3); const c = P.noren >= 2 ? '#2a4d8f' : '#8a2a2a'; R(x - u * 10, y - u * 40, u * 20, u * .8, '#6b4226'); for (let i = 0; i < 4; i++) { R(x - u * 9.5 + i * u * 4.8, y - u * 39 + i * u * 2.4, u * 4.3, u * 12, c); R(x - u * 8.4 + i * u * 4.8, y - u * 35 + i * u * 2.4, u * 2, u * 2, '#fff8e6'); } }});
+  if (P.kanban) things.push({d:21, f:() => { const [x, y] = iso(0, 2.5); const t = animTime * 3; for (let i = 0; i < 2 + P.kanban; i++) { const a = t + i * 2.1, sx = x + Math.cos(a) * u * 14, sy = y - 47 + Math.sin(a * 1.3) * u * 4; if (Math.sin(t * 2 + i) > 0.2) { R(sx - u * .5, sy - u * 2.5, u, u * 5, '#fff36b'); R(sx - u * 2.5, sy - u * .5, u * 5, u, '#fff36b'); } } }});
+}
 function drawRoomArt(dt) {
   if (Math.abs((cv.clientWidth || CW) - CW) > 1) resize();
   const st = G.st; const s = (G.peek && st.shops.find(x => x.id === G.peek)) || me(); if (!s) return;
@@ -3093,6 +3111,7 @@ function drawRoomArt(dt) {
   const CHS = T / 96 * 0.6;
   for (const a of staffAgents) things.push({d:a.x + a.y, f:() => artPerson(a, CHS)});
   if (!G.snapClean) for (const a of agents) things.push({d:a.x + a.y + (a.st === 'eat' ? 0.3 : 0), f:() => artPerson(a, CHS)});
+  perkThings(things, s, T);
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
   // 吊りランプ
   const lamps = SEATK ? [] : ART_SPOTS.tables.slice(0, nTables(s.reno)).map(([tx, ty]) => [tx + 0.35, ty + 0.35]);
