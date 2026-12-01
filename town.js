@@ -442,6 +442,6 @@ function townBind() {
   $('#tBack').onclick = closeTown;
   addEventListener('resize', () => { if (TV) { townResize(); townFit(); } });
 }
-function townLobbyNote() { const e = $('#lTown'); if (!e) return; const T = loadTown(); const card = e.closest('.win'); if (card) card.style.display = (Object.keys(T.g).length || T.awarded.length || (typeof loadMe === 'function' && (loadMe().seasons || 0) >= 1)) ? '' : 'none'; const lv = townLv(T); e.innerHTML = Object.keys(T.g).length ? `<div style="margin-top:6px">いま <b>Lv${lv + 1} ${esc(TOWN_LV[lv][1])}</b>・名所${T.found.length}/${SPOTS.length}</div>` : ''; }
+function townLobbyNote() { const e = $('#lTown'); if (!e) return; const T = loadTown(); const card = e.closest('.win'); if (card) card.style.display = 'none'; const hb = document.getElementById('hTown'); if (hb && Object.keys(T.g).length) hb.innerHTML = `自分の街<small>Lv${lv + 1}・名所${T.found.length}</small>`; const lv = townLv(T); e.innerHTML = Object.keys(T.g).length ? `<div style="margin-top:6px">いま <b>Lv${lv + 1} ${esc(TOWN_LV[lv][1])}</b>・名所${T.found.length}/${SPOTS.length}</div>` : ''; }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { if ($('#tcv')) townBind(); }); else if ($('#tcv')) townBind();
 setTimeout(townLobbyNote, 300);
