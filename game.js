@@ -672,7 +672,7 @@ class Host {
       if (this.town && this.t < DAY_SEC - 8) for (const b of this.shops) if (b.bot && !b.bankrupt && b.cheerDay !== this.day && Math.random() < dt / 15) { const lv = this.shops.filter(x => !x.bankrupt && x.id !== b.id).sort((a, c) => a.d.rev - c.d.rev)[0]; if (lv) this.act(b, {a:'cheer', to:lv.id}); }
       if (this.day >= 3) for (const s of this.shops) { if (s.bot || s.nov || s.bankrupt || s.choiceDay === this.day) continue; if (this.t < DAY_SEC - 12 && Math.random() < dt / 20) { s.choiceDay = this.day; const k = pick(['group', 'sale', 'regular']); const Q = {group:['団体客12人から予約！ 受ける？', '受ける', 'ことわる'], sale:[`業者の特売：仕込み30個が4割引（${yen(Math.round(this.unitCost(s) * 18))}）。買う？`, '買う', '見送る'], regular:['常連さんが「もうちょっと安くならない？」。値段を1割下げる？', '下げる', 'ことわる']}[k]; s.choice = {k}; send(s.conn, {t:'choice', k, q:Q[0], a:Q[1], b:Q[2]}); } }
       this.aucTick(dt); this.raidTick(dt); this.curseLive();
-      { const sp = this.day === DAYS && this.t <= 20; if (sp && !this.spurt) { this.say('ラストスパート！！ 最後の20秒は売上2倍！ よしやるか！！ ここからまくれ〜〜！！'); this.addEv('最終日のラストスパート（売上2倍）'); } this.spurt = sp; }
+      { const sp = this.day === DAYS && this.t <= 20; if (sp && !this.spurt) { this.say('ラストスパート！！ ここからはHOT LIMIT、最後の20秒は売上2倍！ よしやるか！！ ここからまくれ〜〜！！'); this.addEv('最終日のラストスパート（売上2倍）'); } this.spurt = sp; }
       this.t -= dt;
       if (this.t <= 0) this.endDay();
     } else if (this.phase === 'report') {
@@ -996,7 +996,7 @@ class Host {
     if (!R) {
       if (this.day >= DAYS - 1 && this.day >= 3 && this.raidDay !== this.day && !this.auc && this.t < 36 && this.t > 24) {
         this.raidDay = this.day; this.raid = {left:8, taps:{}};
-        this.say('大食い団が商店街に来た！！ 呼びこむしかないな！！ 8秒、連打でいちばん呼びこんだ店に全員なだれこむぞ！！'); this.addEv('大食い団の取り合い');
+        this.say('大食い団が商店街に来た！！ ギリギリchopの連打合戦だ！！ 8秒、いちばん呼びこんだ店に全員なだれこむぞ！！'); this.addEv('大食い団の取り合い');
       }
       return;
     }
@@ -1097,7 +1097,9 @@ class Host {
     const A = this.auc; this.auc = null; const L = AUC[A.k], w = this.shops.find(x => x.id === A.lead);
     if (!w) { this.say(`だれも「${L.name}」を競らなかった…じいさんは入口前のベンチで光合成して帰っていった`); return; }
     const pay = this.aucPay(w, A.price); w.cash -= pay; w.d.auc = (w.d.auc || 0) + pay;
-    if (A.k === 'kanban') { w.fx = (w.fx || []).concat([{u:0.9, t:Math.max(12, this.t)}]); this.say(`${w.shop}が${yen(A.price)}で「${L.name}」を競り落とした！ 今日はお客が吸いこまれていく！`); }
+    if (A.k === 'mic') { w.fx = (w.fx || []).concat([{u:0.9, t:Math.max(12, this.t)}]); this.say(`${w.shop}が伝説のマイクスタンドを競り落とした！ 店先でスタンドを足で蹴り上げて、ハイトーンで客寄せ開始！ これはultra soulな一日になるしかないな！`); }
+    else if (A.k === 'fan') { this.surge = {id:'tv', shop:w.id, t:15}; this.say(`${w.shop}が業務用扇風機を競り落とした！ 店主が強風を全身で浴びながら熱唱！ 通りのお客が吹き寄せられてくる！`); }
+    else if (A.k === 'kanban') { w.fx = (w.fx || []).concat([{u:0.9, t:Math.max(12, this.t)}]); this.say(`${w.shop}が${yen(A.price)}で「${L.name}」を競り落とした！ 今日はお客が吸いこまれていく！`); }
     else if (A.k === 'tv') { this.surge = {id:'tv', shop:w.id, t:15}; this.say(`${w.shop}が${yen(A.price)}で「${L.name}」を競り落とした！ いきなり生中継スタート！`); }
     else if (A.k === 'fuku') {
       const r = Math.random(), m = r < 0.35 ? 0 : r < 0.75 ? 1.5 : r < 0.95 ? 3 : 6, g = Math.round(pay * m / 100) * 100; w.cash += g; w.d.auc -= g;
@@ -1371,7 +1373,7 @@ const BET_MAX = 20000;
 const PRICE_MULT = rk => rk.p === 1 ? 1.6 : rk.p === 2 ? 1.25 : rk.p === rk.n ? 0.6 : rk.p > rk.n / 2 ? 0.8 : 1;
 function perkPrice(s, id) { const P = PERKS[id] || UPSET[id]; if (!P) return 0; return UPSET[id] ? P.cost : Math.round(P.cost * (1 + 0.6 * ((s.perks || {})[id] || 0)) * PRICE_MULT(s.rk || {p:1, n:1}) / 500) * 500; }
 function perk(s, k) { let v = 0; for (const id in (s && s.perks) || {}) { const P = PERKS[id]; if (P && P.e[k]) v += P.e[k] * s.perks[id]; } return v; }
-const AUC = {kanban:{name:'伝説の看板', text:'今日の残りずっと、お客が吸いこまれる', val:14000}, tv:{name:'生中継の権利', text:'競り落とした瞬間から15秒、テレビが来る', val:11000}, fuku:{name:'謎の福袋', text:'中身は開けるまで分からない', val:9000}, steal:{name:'1位の店の前の道路工事', text:'1位の店に20秒お客が来にくくなる', val:10000}};
+const AUC = {kanban:{name:'伝説の看板', text:'今日の残りずっと、お客が吸いこまれる', val:14000}, tv:{name:'生中継の権利', text:'競り落とした瞬間から15秒、テレビが来る', val:11000}, fuku:{name:'謎の福袋', text:'中身は開けるまで分からない', val:9000}, steal:{name:'1位の店の前の道路工事', text:'1位の店に20秒お客が来にくくなる', val:10000}, mic:{name:'伝説のマイクスタンド', text:'今日の残りずっと、ハイトーンでお客が集まる', val:14000}, fan:{name:'超強力な業務用扇風機', text:'15秒、店先に強風。通りのお客が吹き寄せられる', val:11000}};
 const sameSide = (H, a, b) => H.mode === 'team' ? (a.team || 0) === (b.team || 0) : H.mode === 'boss' ? (a.id !== H.bossId && b.id !== H.bossId) : false;
 const MODS = [
   {id:'ramen', name:'食事ブーム', text:'食事のメニューにお客が寄る', cat:'食事'},
@@ -2001,8 +2003,8 @@ function narrate(head, day) {
   const T = [['さむがり様', 'さむがり様'], ['宝くじ', '拾った宝くじ'], ['福引', '福引'], ['逆バズ', '炎上'], ['大食い団', '大食い団'], ['競り', '競り'], ['運だめし', '運だめし'], ['品切れ', '品切れ'], ['行列', '行列'], ['うわさ', 'うわさ'], ['客引き', '客引き'], ['売上勝負', '売上勝負'], ['合戦', '合戦'], ['差し入れ', '差し入れ'], ['2号店', '2号店']].find(([k]) => (head || '').includes(k));
   const t = T ? T[1] : '商店街';
   let h = 0; for (const c of (head || '') + day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const tops = ['商店街に激震！？w', '本当に実在した！？w', '衝撃の展開！？w', 'おいwやりすぎw', '世界の謎シリーズ！ そこに一体何がある！？', 'あの大物もびっくり！？w', 'と思った次の瞬間、、なんと'];
-  const ends = [`皆さんも${t}には充分気をつけてくださいね。`, `どの商店街にも、ミスター${t}は居るようですね。`, '分かった人はぜひコメント欄で教えてほしい', '言ってることは間違ってないが、やってるとこを間違えたみたいだ', `${t}は良いが、${t}落としには気をつけたいものですね。`, 'ただし、ブッチギレすぎ注意です。'];
+  const tops = ['ギリギリchopの攻防！？w', '強風を全身で浴びて登場！？w', '商店街に激震！？w', '本当に実在した！？w', '衝撃の展開！？w', 'おいwやりすぎw', '世界の謎シリーズ！ そこに一体何がある！？', 'あの大物もびっくり！？w', 'と思った次の瞬間、、なんと'];
+  const ends = [`皆さんも${t}には充分気をつけてくださいね。`, `どの商店街にも、ミスター${t}は居るようですね。`, '分かった人はぜひコメント欄で教えてほしい', '言ってることは間違ってないが、やってるとこを間違えたみたいだ', `${t}は良いが、${t}落としには気をつけたいものですね。`, 'ただし、ブッチギレすぎ注意です。', '今日もultra soulな一日でしたね。', 'ただし、強風の浴びすぎには注意です。'];
   return {top:tops[h % tops.length], end:ends[(h >> 4) % ends.length]};
 }
 // 夜の運だめし
