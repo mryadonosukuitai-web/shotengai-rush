@@ -321,6 +321,103 @@ body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
 .mbadge.hi{background:#c0392b}
 .mtag{display:inline-block;color:#fff;font-size:11px;border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:1px}
 body.ingame.bigview #tut{top:auto !important;bottom:8px !important}
+
+/* ===== v9 デザイン：ドット絵の木と紙でそろえる ===== */
+:root{--ol:#4a2a14;--wood:#a4643a;--wood2:#7a4a28;--paper:#fff7e2;--gold:#ffd24a}
+html,body{background:#e9dcc0 url(assets/ui_bg.png) repeat;background-size:64px 64px;image-rendering:pixelated}
+body{image-rendering:auto}
+.pbtn,.vb,.tb,#quick button,.homebtns button,.pgnav button,.frq,.frbtns button,#drawerBtn,#saleBtn,#orderbar .obtn,.revbtn,.tabhelp button,#mapAllBtn,.sndbtn,.frlike,#tCats .tcat,details.fold>summary{
+  image-rendering:pixelated;background:none !important;border-style:solid !important;border-width:3px 3px 4px !important;border-color:transparent;border-radius:0 !important;box-shadow:none !important;
+  border-image:url(assets/ui_btn.png) 3 3 4 3 fill / 9px 9px 12px 9px !important}
+.pbtn{padding:9px 8px 8px}
+.pbtn.go,#quick .qgo,#orderbar .obtn{border-image-source:url(assets/ui_btn_go.png) !important;color:#fff !important;text-shadow:0 2px 0 #8a3d0c,1px 0 0 #8a3d0c,-1px 0 0 #8a3d0c !important}
+.pbtn.sub,.homebtns button,.pgnav button,.frq,.frlike,#drawerBtn,.sndbtn,#mapAllBtn{border-image-source:url(assets/ui_btn_sub.png) !important}
+.pbtn.on2,.vb.on,#tCats .tcat.on{border-image-source:url(assets/ui_btn_dark.png) !important;color:#fff3d6 !important}
+.revbtn,#saleBtn.on,.frbtns button.bad,#saleBtn{border-image-source:url(assets/ui_btn_red.png) !important;color:#fff !important;text-shadow:0 1px 0 #6a1a12 !important}
+.tabhelp button{border-image-source:url(assets/ui_btn_green.png) !important;color:#fff !important}
+.pbtn:active,.vb:active,#quick button:active,.homebtns button:active,.pgnav button:active,.frbtns button:active,#drawerBtn:active,#saleBtn:active,.revbtn:active,#orderbar .obtn:active{transform:translateY(2px);filter:brightness(.94)}
+.pbtn:disabled,.frbtns button:disabled,#orderbar .obtn:disabled,.pgnav button:disabled{filter:grayscale(.7);opacity:.5}
+.pulse{animation:pulse9 1s ease-in-out infinite}
+@keyframes pulse9{0%,100%{filter:drop-shadow(0 0 0 rgba(255,190,60,0))}50%{filter:drop-shadow(0 0 6px rgba(255,190,60,1)) brightness(1.08)}}
+/* 窓は紙、見出しは木の板 */
+.win,#panel,.pop .pw,#custcard,#cook .cw,#tCele,.tip{background:none !important;border-style:solid !important;border-width:3px !important;border-color:transparent;border-radius:0 !important;box-shadow:0 3px 0 rgba(74,42,20,.22) !important;image-rendering:pixelated;
+  border-image:url(assets/ui_paper.png) 3 fill / 9px !important}
+.win .ttl,.pop .pt,#cook .ttl{background:var(--wood) repeating-linear-gradient(180deg,transparent 0 5px,rgba(90,50,20,.22) 5px 7px) !important;color:#fff3d6 !important;text-shadow:0 2px 0 var(--ol),1px 0 0 var(--ol),-1px 0 0 var(--ol) !important;border-bottom:3px solid var(--ol) !important;margin:-3px -3px 0;padding:7px 12px 6px !important;letter-spacing:.04em;box-shadow:inset 0 3px 0 rgba(255,214,150,.45)}
+#panel{border-image-source:url(assets/ui_paper.png) !important}
+/* ロゴは木の看板 */
+.logo .t{background:none !important;border-style:solid !important;border-width:3px !important;border-color:transparent;border-radius:0 !important;box-shadow:0 5px 0 rgba(74,42,20,.3) !important;image-rendering:pixelated;
+  border-image:url(assets/ui_wood.png) 3 3 3 3 fill / 9px repeat !important;color:var(--gold) !important;text-shadow:0 3px 0 var(--ol),2px 0 0 var(--ol),-2px 0 0 var(--ol),0 -2px 0 var(--ol) !important;padding:10px 20px 9px !important;position:relative}
+.logo .t::before,.logo .t::after{content:'';position:absolute;top:-16px;width:3px;height:13px;background:var(--ol)}
+.logo .t::before{left:22%}.logo .t::after{right:22%}
+.logo{padding-top:26px}
+/* 入力欄はくぼみ */
+input{border-radius:0 !important;border-style:solid !important;border-width:3px !important;border-color:transparent;background:none;image-rendering:pixelated;border-image:url(assets/ui_well.png) 3 fill / 9px !important}
+/* 上のバー：木の板＋お金は黒板に金の数字 */
+#hud{background:var(--wood) repeating-linear-gradient(180deg,transparent 0 6px,rgba(90,50,20,.2) 6px 8px) !important;border-bottom:3px solid var(--ol) !important;box-shadow:inset 0 -3px 0 #7a4a28,inset 0 3px 0 rgba(255,214,150,.35);color:#fff3d6}
+#hud #tleft{color:#fff3d6;text-shadow:0 1px 0 var(--ol)}#hudRow2{color:#fff3d6;text-shadow:0 1px 0 var(--ol)}#hudRow2 b{color:var(--gold)}
+#hud .day{background:#c8402f;border:2px solid var(--ol);border-radius:0;box-shadow:inset 0 2px 0 #ff8a6a,inset 0 -2px 0 #8a2418;color:#fff;text-shadow:0 1px 0 #5a1208;padding:2px 7px 3px}
+#hud .pill#cash{background:none;border-style:solid;border-width:3px;border-color:transparent;border-radius:0;image-rendering:pixelated;border-image:url(assets/ui_slot.png) 3 fill / 9px;color:var(--gold);font-size:17px;text-shadow:0 2px 0 #000;padding:1px 9px 2px 6px;min-width:96px;justify-content:flex-end}
+#cash .coin{width:18px;height:18px;border:0;border-radius:0;background:url(assets/i_coin.png) center/contain no-repeat;image-rendering:auto}
+#cash.up{animation:cashup .45s}
+@keyframes cashup{0%{transform:scale(1)}30%{transform:scale(1.15);filter:brightness(1.4)}100%{transform:scale(1)}}
+#hud .bar,.prog{border-radius:0 !important;border:2px solid var(--ol) !important;background:#3a2414 !important;box-shadow:inset 0 2px 0 #22140a}
+#hud .bar i{background:linear-gradient(180deg,#ffe58a 0 35%,#f4c548 35% 75%,#c98a1c 75%) !important}
+#hudRow2 .bar i{background:linear-gradient(180deg,#ffc0cc 0 35%,#ff8fa3 35% 75%,#d0607a 75%) !important}
+.prog i{background:linear-gradient(180deg,#ffd58a 0 35%,#ffa83c 35% 75%,#d06c1c 75%) !important}
+#hud .sndbtn{color:var(--ink)}
+/* 絵の上の帯 */
+#viewbar,#dayBar,#quick{background:var(--wood2) repeating-linear-gradient(180deg,transparent 0 6px,rgba(40,20,8,.2) 6px 8px) !important;border-color:var(--ol) !important}
+#viewbar{border-bottom:3px solid var(--ol) !important}
+.vb{color:var(--ink);font-weight:700}
+#msgbar{background:#2e1c10 !important;color:#ffe9b8 !important;border-color:var(--ol) !important;font-weight:700}
+#dayHint{color:#fff3d6 !important;text-shadow:0 1px 0 var(--ol)}
+/* タブ：木の札、選んでいるのは紙 */
+#tabs{gap:3px;padding:6px 8px 0}
+.tb{background:var(--wood2) !important;border-image:none !important;border:3px solid var(--ol) !important;border-bottom:0 !important;color:#fff3d6;text-shadow:0 1px 0 var(--ol);font-weight:700;box-shadow:inset 0 3px 0 rgba(255,214,150,.3) !important;padding-top:4px}
+.tb.on{background:var(--paper) !important;color:var(--ink);text-shadow:none;top:3px;z-index:2;box-shadow:inset 0 3px 0 #fff !important}
+.tb .ti{filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+#panel{margin-top:0}
+/* カード類は角ばらせる */
+.st,.mcard,.rules .rb,.todo,.tabhelp,.recbox,.nexthint,.gnote,.frrow,.frhelp,.growbox,.qchip,.duelbar,.gn,.av,#liveRank,#toast,#tut,#tQuest{border-radius:2px !important}
+.st{border:2px solid var(--ol);background:#fffdf4;box-shadow:inset 0 -3px 0 #f0e2c0}
+.st b{font-family:"DotGothic16","M PLUS Rounded 1c",sans-serif;font-size:16px}
+.mcard{border:2px solid var(--ol);box-shadow:inset 0 -3px 0 #f0e2c0}
+#toast{border-radius:0 !important;border:3px solid var(--ol);background:#2e1c10;color:#ffe9b8;font-weight:700}
+#liveRank{background:rgba(46,28,16,.9) !important;color:#ffe9b8;border:2px solid var(--ol) !important}#liveRank b{color:var(--gold)}
+#tut{border-radius:0 !important;background:#f39234 !important;box-shadow:inset 0 3px 0 #ffc47a,inset 0 -3px 0 #c4621e,0 3px 0 rgba(0,0,0,.25) !important;border-color:var(--ol) !important}
+.rk{border-radius:0;border:2px solid var(--ol);font-family:"DotGothic16",sans-serif}
+.code{color:var(--ol);text-shadow:0 3px 0 #e8d3a6}
+.chip{border-radius:0}
+.hero{border-radius:0 !important;border:3px solid var(--ol) !important;box-shadow:0 4px 0 rgba(74,42,20,.3) !important}
+.sheet{background:rgba(36,22,10,.86) !important}
+/* お金が飛ぶ */
+.cfly{position:fixed;z-index:60;width:22px;height:22px;pointer-events:none;background:url(assets/i_coin.png) center/contain no-repeat;transition:transform .6s cubic-bezier(.5,-.4,.7,1),opacity .6s}
+.plusyen{position:fixed;z-index:61;pointer-events:none;font-family:"DotGothic16",sans-serif;font-size:18px;color:var(--gold);text-shadow:0 2px 0 var(--ol),1px 0 0 var(--ol),-1px 0 0 var(--ol);animation:plusy 1s forwards}
+.pbtn.pink,.vb.pink{border-image-source:url(assets/ui_btn_pink.png) !important}
+#quick .qgauge{position:relative;isolation:isolate}
+#quick .qgauge::before{content:'';position:absolute;left:0;right:0;bottom:0;height:var(--g,0%);background:linear-gradient(180deg,#ffd58a,#ffa83c);z-index:-1;opacity:.85}
+#quick .qp{background:none;color:#fff3d6;text-shadow:0 2px 0 var(--ol);font-family:"DotGothic16","M PLUS Rounded 1c",sans-serif;font-size:17px}
+#quick .qp small{font-family:"M PLUS Rounded 1c",sans-serif;font-size:11px;opacity:.9}
+#quick .qp span[style]{color:#ff9b8a !important}
+#quick button{color:var(--ink);font-weight:700;padding:6px 0 5px}
+/* 決算：スコアボード */
+.sbhead{margin:10px 10px 0;text-align:center;color:#fff3d6;text-shadow:0 2px 0 var(--ol)}
+.sbday{display:inline-block;font-family:"DotGothic16",sans-serif;font-size:14px;background:#c8402f;border:2px solid var(--ol);box-shadow:inset 0 2px 0 #ff8a6a,inset 0 -2px 0 #8a2418;padding:2px 12px}
+.sbme{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:2px}.sbmei{font-size:15px;font-weight:700}
+.rkbig{font-family:"DotGothic16",sans-serif;font-weight:normal;font-size:52px;line-height:1.05;color:#fff3d6;text-shadow:0 4px 0 var(--ol),3px 0 0 var(--ol),-3px 0 0 var(--ol),0 -3px 0 var(--ol);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.rkb1{color:var(--gold)}.rkb2{color:#e4ecf2}.rkb3{color:#f0b27a}
+.sbtoday{font-size:13px}.sbtoday b{font-family:"DotGothic16",sans-serif;font-weight:normal;font-size:17px;color:var(--gold)}.sbtoday b.neg{color:#ff9b8a}
+.win.sb{border-image-source:url(assets/ui_slot.png) !important;color:#ffe9b8}
+.win.sb .bd{padding:6px 8px}
+.sbrow{display:flex;align-items:center;gap:7px;padding:5px 6px;border-bottom:2px solid rgba(255,233,184,.12)}
+.sbrow.me{background:rgba(255,210,74,.16);outline:2px solid var(--gold);outline-offset:-2px}
+.sbrow b{color:#fff3d6}.sbrow .ell span{color:#e8d4a8}
+.sbsub{font-size:11px;color:#cdb68a}
+.sbnum{text-align:right;line-height:1.15;font-family:"DotGothic16",sans-serif;font-size:17px;color:var(--gold);white-space:nowrap}.sbnum small{display:block;font-size:11px}.sbnum .neg{color:#ff9b8a}
+.win.sb .pos{color:#8fe08a}.win.sb .neg{color:#ff9b8a}
+.win.sb .note{color:#e8d4a8}.win.sb .note b{color:var(--gold)}
+.sbgap{text-align:center;margin-top:6px !important}
+@keyframes plusy{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 </style>
 </head>
 <body>
@@ -397,6 +494,6 @@ body.ingame.bigview #tut{top:auto !important;bottom:8px !important}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=165"></script>
+<script src="game.js?v=167"></script>
 </body>
 </html>
