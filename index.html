@@ -246,11 +246,11 @@ body.ingame #hud{padding-top:calc(5px + env(safe-area-inset-top));padding-bottom
 .sheet.on{display:flex !important;flex-direction:column;overflow:hidden !important;padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important}
 .sheet .inner{flex:1;min-height:0;overflow:hidden;width:100%;position:relative}
 /* ホーム */
-#sLobby .hero img{max-height:34dvh;object-fit:cover;width:100%}
+#sLobby .hero img{max-height:max(34dvh, calc(100dvh - 440px));object-fit:cover;width:100%}
 #sLobby.inv .hero{display:none}
 .home{padding:0 10px}.home label{display:block;font-size:13px;margin:8px 0 3px}
 .home .grid2{margin-top:8px}
-.homebtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.homebtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .homebtns button{font-family:inherit;font-size:12px;font-weight:700;border:2px solid var(--brown);border-radius:8px;background:var(--cream2);padding:7px 2px;color:var(--ink);line-height:1.3}
 .homebtns button small{display:block;font-weight:500;font-size:11px;opacity:.8}
 .pop{position:fixed;inset:0;z-index:30;background:rgba(40,25,10,.55);display:none;align-items:center;justify-content:center}
@@ -316,6 +316,11 @@ body.ingame.bigview #tabs,body.ingame.bigview #panel{display:none !important}
 #mapAllBtn{position:absolute;right:6px;top:6px;z-index:5;font-family:inherit;font-size:12px;border:2px solid var(--brown);border-radius:8px;background:#fff8e8;padding:3px 8px;display:none}
 body.bigview.mapview #mapAllBtn{display:block}
 body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
+#saleBtn{flex:none;font-family:inherit;font-size:12px;font-weight:700;border:2px solid var(--brown);border-radius:8px;background:#ffd1dc;padding:5px 8px;color:var(--ink)}#saleBtn.on{background:#e05a4f;color:#fff}#saleBtn[hidden]{display:none}
+#liveRank{position:absolute;left:6px;top:6px;z-index:5;background:rgba(255,248,232,.93);border:2px solid var(--brown);border-radius:8px;padding:3px 8px;font-size:12px;line-height:1.35;display:none}#liveRank b{font-size:14px}body.bigview #liveRank{display:block}#liveRank.flash{animation:pulse .5s 3}
+.mbadge.hi{background:#c0392b}
+.mtag{display:inline-block;color:#fff;font-size:11px;border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:1px}
+body.ingame.bigview #tut{top:auto !important;bottom:8px !important}
 </style>
 </head>
 <body>
@@ -338,8 +343,6 @@ body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
       <div class="grid2"><input id="iCode" maxlength="4" placeholder="コード" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="pbtn" id="bJoin">参加</button></div>
       <div id="lmsg"></div>
     </div></div>
-    <div class="win"><div class="ttl">街づくり（ひとりで）</div><div class="bd note">試合でもらった素材で、自分だけの街をつくる。道を引いて、お店と名所を建てて、かくし名所をさがそう。<div id="lTown"></div>
-      <button class="pbtn" onclick="openTown('sLobby')">自分の街をひらく</button></div></div>
     <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日（じっくりなら16日）。最後の日にいちばん稼いでた人が優勝。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
   </div>
 
@@ -362,7 +365,7 @@ body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
     <div class="win"><div class="ttl">ルール（30秒で読める）</div><div class="bd" id="wRules"></div></div>
-    <div class="win"><div class="ttl">試合の長さ</div><div class="bd" id="wDays"></div></div>
+    <div class="win"><div class="ttl">試合の設定（長さ・CPU・遊び方）</div><div class="bd" id="wDays"></div></div>
     <div class="win"><div class="ttl">商店街</div><div class="bd note" id="wStreet"></div></div>
     <div class="win"><div class="ttl">参加しているお店<span id="wCount"></span></div><div class="bd plist" id="wList"></div></div>
     <div id="hostCtl" style="padding:0 10px">
@@ -384,7 +387,7 @@ body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
     <div id="tut"></div>
     <div id="tabs"></div>
     <div id="panel"></div>
-    <div id="dayBar"><div id="dayHint"></div><button id="drawerBtn"></button></div>
+    <div id="dayBar"><div id="dayHint"></div><button id="saleBtn"></button><button id="drawerBtn"></button></div>
     <div id="quick"></div>
   </div>
 
@@ -394,7 +397,6 @@ body.ingame.bigview #roomWrap{flex:1 1 auto;min-height:0}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=155"></script>
-<script src="town.js?v=24"></script>
+<script src="game.js?v=165"></script>
 </body>
 </html>
