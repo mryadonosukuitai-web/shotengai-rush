@@ -433,6 +433,11 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 #unlPop b{display:block;font-size:17px;line-height:1.4}
 #unlPop p{font-size:14px;line-height:1.6;margin:6px 0 10px;text-align:left}
 #unlPop .pbtn{margin:0}
+.lvsel{margin:8px 0 0}.lvh{font-size:13px;margin:0 0 3px}
+.lvb{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.lvb button{font-family:inherit;font-size:13px;font-weight:700;color:var(--ink);line-height:1.2;padding:5px 2px 4px;image-rendering:pixelated;background:none;border-style:solid;border-width:3px 3px 4px;border-color:transparent;border-image:url(assets/ui_btn_sub.png) 3 3 4 3 fill / 9px 9px 12px 9px}
+.lvb button small{display:block;font-size:10px;font-weight:500;opacity:.8}
+.lvb button.on{border-image-source:url(assets/ui_btn_dark.png);color:#fff3d6}
 @keyframes plusy{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 </style>
 </head>
@@ -510,6 +515,6 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=176"></script>
+<script src="game.js?v=177"></script>
 </body>
 </html>
