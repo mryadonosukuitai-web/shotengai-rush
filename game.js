@@ -1007,7 +1007,7 @@ class Host {
       this.raid = null; const ids = Object.keys(R.taps).sort((a, b) => R.taps[b] - R.taps[a]); const w = ids.length && this.shops.find(x => x.id === +ids[0]);
       if (!w) return this.say('大食い団はだれにも呼ばれず、コンビニでお腹と戦いに行った…');
       let n = 0; while (n < 30 && w.stock > 0) { this.sell(w); n++; }
-      this.say(n ? `大食い団は${w.shop}へ！ ${R.taps[w.id]}連打で${n}人ぶん一気に売れた！ ブッチギレ〜〜！！` : `大食い団は${w.shop}へ…でも作りおきが0個！ 何も売れず帰っていった`);
+      this.say(n ? `大食い団は${w.shop}へ！ ${R.taps[w.id]}連打で${n}人ぶん一気に売れた！ おういぇーーーいっ！` : `大食い団は${w.shop}へ…でも作りおきが0個！ 何も売れず帰っていった`);
       this.addEv(`大食い団が${w.shop}に（${n}人）`); this.toast(w, n ? `大食い団ゲット！ ${n}個売れた` : '大食い団が来たのに作りおきが0個…！');
     }
   }
@@ -1039,7 +1039,7 @@ class Host {
     const odds = [...live.map(x => [x.shop, x.id]), ['だれにもつかない', 'none'], ['さむがり様が成仏', 'vanish']].map(([nm, id]) => [nm, Math.round(deck.filter(d => d === id).length / deck.length * 100)]);
     const r = deck[Math.floor(Math.random() * deck.length)], prev = C && C.on;
     if (r === 'none') { this.curse = {on:null, lv:1}; this.curseDraw = {day:this.day, res:'none', odds}; this.say('さむがり様くじ…「だれにもつかない」！ さむがり様は今夜、入口前のベンチで光合成してる'); return; }
-    if (r === 'vanish') { this.curse = {on:null, lv:1}; this.curseBack = 1; this.curseDraw = {day:this.day, res:'vanish', odds}; this.say('さむがり様くじ…「消える」！！ さむがり様は成仏した！ この試合はもう出てこない！ おーいえー！！'); return; }
+    if (r === 'vanish') { this.curse = {on:null, lv:1}; this.curseBack = 1; this.curseDraw = {day:this.day, res:'vanish', odds}; this.say('さむがり様くじ…「消える」！！ さむがり様は成仏した！ この試合はもう出てこない！ おういぇーーーいっ！'); return; }
     const t = this.shops.find(x => x.id === r), lv = prev === r ? Math.min(3, ((C && C.lv) || 1) + 1) : 1;
     this.curse = {on:r, lv}; this.curseDraw = {day:this.day, res:'shop', id:r, lv, odds};
     this.say(`さむがり様くじ…「${t.shop}」！！ ${lv >= 3 ? '大さむがり様に育ってしまった！' : lv === 2 ? '2晩つづけて取りついた。ちょっと育った…' : 'あした1日、取りつくぞ…！'}`);
@@ -1089,7 +1089,7 @@ class Host {
       else if (r < 0.8) { s.tmrw = {day:nd, u:0.8}; this.say(`${s.shop}が福引で「あした大行列券」を当てた！ どん底から上がってくるぞ！`); }
       else { s.perks = s.perks || {}; s.perks.noren = (s.perks.noren || 0) + 1; this.say(`${s.shop}が福引で「伝説ののれん」を引き当てた！！ 下剋上しかないな！！ ブッチギレ〜〜！！`); } }
     else if (id === 'sokojikara') { s.tmrw = {day:nd, rev:0.4}; this.toast(s, 'どん底の底力！ あした1日、売上+40%。はしゃぐぜ〜！'); }
-    else if (id === 'takarakuji') { if (Math.random() < 0.1) { s.cash += 60000; this.say(`${s.shop}が拾った宝くじが当たった！！ ¥60,000！！ マジでおもろいwww`); } else this.toast(s, '宝くじはハズレ…紙くずは光合成させとく'); }
+    else if (id === 'takarakuji') { if (Math.random() < 0.1) { s.cash += 60000; this.say(`${s.shop}が拾った宝くじが当たった！！ ¥60,000！！ おういぇーーーいっ！`); } else this.toast(s, '宝くじはハズレ…紙くずは光合成させとく'); }
     else if (id === 'gyakubazu') { s.tmrw = {day:nd, u:1.1}; this.say(`${s.shop}が炎上して逆にバズった！ あしたはお客が押しよせるぞ！ これバズりそうwww`); }
   }
   aucPay(s, price) { const live = this.shops.filter(x => !x.bankrupt).sort((a, b) => score(b) - score(a)); return Math.round(price * PRICE_MULT({p:live.indexOf(s) + 1, n:live.length}) / 100) * 100; }
@@ -1111,7 +1111,7 @@ class Host {
     else if (A.k === 'tv') { this.surge = {id:'tv', shop:w.id, t:15}; this.say(`${w.shop}が${yen(A.price)}で「${L.name}」を競り落とした！ いきなり生中継スタート！`); }
     else if (A.k === 'fuku') {
       const r = Math.random(), m = r < 0.35 ? 0 : r < 0.75 ? 1.5 : r < 0.95 ? 3 : 6, g = Math.round(pay * m / 100) * 100; w.cash += g; w.d.auc -= g;
-      this.say(m === 0 ? `${w.shop}が${yen(A.price)}で福袋を開けたら…中身は空っぽ！！ ブッチギレ〜〜！！` : m >= 3 ? `${w.shop}の福袋から${yen(g)}！！ ${m}倍の大当たり！ おーいえー！！` : `${w.shop}の福袋から${yen(g)}。ちょっとだけ得した`);
+      this.say(m === 0 ? `${w.shop}が${yen(A.price)}で福袋を開けたら…中身は空っぽ！！ ブッチギレ〜〜！！` : m >= 3 ? `${w.shop}の福袋から${yen(g)}！！ ${m}倍の大当たり！ おういぇーーーいっ！` : `${w.shop}の福袋から${yen(g)}。ちょっとだけ得した`);
     } else if (A.k === 'steal') {
       const tops = this.shops.filter(x => x.id !== w.id && !x.bankrupt).sort((a, b) => score(b) - score(a)); const t = tops[0];
       if (t) { t.fx = (t.fx || []).concat([{u:-0.8, t:20}]); w.fx = (w.fx || []).concat([{u:0.5, t:20}]); this.say(`${w.shop}が${yen(A.price)}で「${L.name}」を競り落とした！ ${t.shop}の前の道が工事中に…お客が流れてくる！`); this.toast(t, `${w.name}の仕業で、店の前が工事中！ 20秒お客が来にくい`); }
