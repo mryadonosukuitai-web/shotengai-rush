@@ -1276,7 +1276,7 @@ const GWORDS = (() => {
 function viewGenre() { const st = G.st; if (!st || !st.shops) return ''; const s = (G.peek && st.shops.find(x => x.id === G.peek)) || me(); return s ? s.genre : ''; }
 function tx(str, g = viewGenre()) { const W = GWORDS[g]; if (!W || typeof str !== 'string') return str; for (const [a, b] of W.list) str = str.split(a).join(b); return W.unit === '個' ? str : str.replace(/(\d)個/g, '$1' + W.unit); }
 function setHTML(el, html) { html = tx(html); if (el._h !== html) { el.innerHTML = html; el._h = html; } }
-function show(id) { for (const e of document.querySelectorAll('.screen')) e.classList.toggle('on', e.id === id); }
+function show(id) { for (const e of document.querySelectorAll('.screen')) e.classList.toggle('on', e.id === id); const ig = id === 'game'; if (document.body.classList.contains('ingame') !== ig) { document.body.classList.toggle('ingame', ig); if (ig) scrollTo(0, 0); setTimeout(() => { try { resize(); } catch (e) {} }, 0); } }
 let toastT = null, celeT = null;
 function toast(t) { t = tx(t); const e = $('#msgbar'); e.textContent = t; e.animate([{background:'#ffd1a8'}, {background:'#fff8e8'}], {duration:1400}); }
 function addNews(t) {
@@ -1372,7 +1372,7 @@ function renderGame() {
   else if (chOn) { const C = G.choice; const sec = Math.ceil((C.until - Date.now()) / 1000); const mg0 = Math.max(0, s.price - s.unit), ex0 = Math.max(0, 6 - s.staff.length * 2); const hint = C.k === 'group' ? `受けると+${yen(12 * mg0)}／行列が${ex0}人伸びて最大−${yen(ex0 * mg0)}・仕込み${s.stock}個${s.stock >= 12 ? '' : '（足りない！）'}` : C.k === 'sale' ? `いま仕込み${s.stock}個・きのう売れた${(s.hist[s.hist.length - 1] || {}).sold || 0}個` : C.k === 'jv' ? `いま手元${yen(s.cash)}。空き店舗に2号店を出して、売上が出たら毎日分け前が入る` : `いま${yen(s.price)} → ${yen(Math.max(50, Math.round(s.price * 0.9 / 50) * 50))}`; tut = `<div class="chq">${esc(C.q)} <span style="color:#fff36b">${sec}秒</span></div><div style="font-size:11px">${hint}</div><div class="grid2" style="margin-top:3px"><button class="pbtn" style="margin:0;padding:4px 0;font-size:13px" data-ch="1">${esc(C.a)}</button><button class="pbtn sub" style="margin:0;padding:4px 0;font-size:13px" data-ch="0">${esc(C.b)}</button></div><div class="prog" style="height:5px;margin-top:4px"><i style="width:${Math.max(0, (C.until - Date.now()) / 150)}%"></i></div>`; }
   else
   if (!G.tutDone && st.day <= 1 && (st.ph === 'day' || st.day === 0) && !s.bankrupt) {
-    if (s.stock === 0) tut = '② やること1／2：オレンジの「おすすめどおり しこんで準備OK」を押す（値段はそのままでOK）';
+    if (s.stock === 0) tut = '② やること1／2：オレンジの「おすすめの数をそろえて準備OK」を押す（値段はそのままでOK）';
     else if (st.ph === 'day') { tut = '③ 開店！ 街のマップでお客が来るのを見よう'; if (!G.tutT) G.tutT = Date.now(); if (Date.now() - G.tutT > 7000) { G.tutDone = true; tut = ''; } }
     else tut = '③ やること2／2：「準備OK」を押す。全員そろうか時間が来たら開店';
   }
@@ -1411,7 +1411,7 @@ function quickReady() { buyRec(); setTimeout(() => toHost({t:'ready'}), 400); }
 function readyHTML(s, st) {
   if (st.ph !== 'report' || s.bankrupt || st.day >= DAYS) return '';
   const done = (st.ready || []).includes(s.id);
-  const need = recStock(s, st).need; if (!done && need > 0) return `<button class="pbtn go ${s.stock === 0 ? 'pulse' : ''}" style="margin:0 0 8px" onclick="quickReady()">おすすめどおり しこんで準備OK<small>${s.stock === 0 ? '仕込みが0個だと1個も売れない。値段はそのままでOK' : `あと${need}個しこんでから準備OK`}</small></button>${s.stock ? `<button class="pbtn sub" style="margin:-2px 0 8px;padding:4px" onclick="toHost({t:'ready'})">このまま準備OK<small>いまの仕込み${s.stock}個で開店</small></button>` : ''}`;
+  const need = recStock(s, st).need; if (!done && need > 0) return `<button class="pbtn go ${s.stock === 0 ? 'pulse' : ''}" style="margin:0 0 8px" onclick="quickReady()">おすすめの数をそろえて準備OK<small>${s.stock === 0 ? '仕込みが0個だと1個も売れない。値段はそのままでOK' : `あと${need}個しこんでから準備OK`}</small></button>${s.stock ? `<button class="pbtn sub" style="margin:-2px 0 8px;padding:4px" onclick="toHost({t:'ready'})">このまま準備OK<small>いまの仕込み${s.stock}個で開店</small></button>` : ''}`;
   return `<button class="pbtn go ${G.tutStep === 3 ? 'pulse' : ''}" style="margin:0 0 8px" ${done ? 'disabled' : ''} onclick="toHost({t:'ready'})">${done ? '○ 準備OK（みんなを待ってる）' : `準備OK（${st.day === 0 ? '1日目を開店' : 'あしたへ'}）`}<small>${done ? '' : `全員OKか、あと${st.tl}秒で開店`}</small></button>`;
 }
 function recHTML(s, st) {
@@ -1582,7 +1582,7 @@ $('#viewbar').addEventListener('click', e => { const b = e.target.closest('.vb')
   if (b.dataset.v === 'like') { toHost({t:'act', a:'like', to:G.peek}); return; } G.peek = null; setView(b.dataset.v); });
 $('#room').addEventListener('click', e => {
   if (!G.st) return;
-  const r = $('#room').getBoundingClientRect(); const x = (e.clientX - r.left) / SC, y = (e.clientY - r.top) / SC;
+  const r = $('#room').getBoundingClientRect(); const x = (e.clientX - r.left) * LW / r.width, y = (e.clientY - r.top) * LH / r.height;
   if (G.view === 'shop' && !G.placing && G.st.ph === 'day') { let best = null, bd = 1e9; for (const a of agents) { const [ax, ay] = iso(a.x, a.y); const d = (ax - x) ** 2 + (ay - 12 - y) ** 2; if (d < bd) { bd = d; best = a; } } if (best && bd < 16 * 16) { showCust(best); return; } }
   if (G.placing && G.view === 'shop' && !G.peek) { let bi = -1, bd = 1e9; DECOR_SLOTS.forEach(([gx, gy], i) => { const [px, py] = iso(gx, gy); const d = (px - x) ** 2 + (py - 8 - y) ** 2; if (d < bd) { bd = d; bi = i; } }); if (bi >= 0 && bd < 30 * 30) { toHost({t:'act', a:'decormove', id:G.placing, slot:bi}); toast('ここに置いたぜー！'); G.placing = null; renderGame(); } return; }
   if (G.view !== 'map') return;
@@ -1692,7 +1692,7 @@ function renderSheet() {
       html += W('あしたの作戦', `<div>予想のお客 <b>約${cust}人</b>${fin ? '（大勝負デーで1.5倍）' : ''}${st.nev && st.nev.lam && st.nev.lam !== 1 ? `（${esc(st.nev.name)}で${st.nev.lam > 1 ? '+' : ''}${Math.round((st.nev.lam - 1) * 100)}%）` : ''}・いまの人手でさばけるのは約${cap}人</div>${lost > 0 ? `<div class="neg">このままだと約${lost}人が帰りそう（約−${yen(lost * mg)}）</div><div class="note" style="margin-top:2px">バイト1人なら約21人さばける（¥3,000）・スタッフを雇うと約18人（日給${yen(s.cands && s.cands[0] ? s.cands[0].wage : 2500)}）・まとめ会計は押すたび3人${fin ? '（あしたはゲージ2倍速）' : ''}</div>` : '<div class="pos">いまの人手でさばけそう</div>'}<div class="note">仕込みのおすすめ：約${Math.round(Math.min(cust, cap + 10) * 1.05)}個（いま${s.stock}個）</div>`); }
     if (st.nev) html += W(`${st.day === 0 ? '今日' : 'あした'}の予報：${esc(st.nev.name)}`, `<div class="note">${esc(st.nev.text)}</div>${isGP(st.day + 1) ? '<div class="note" style="color:#f08a3c">あしたはグルメグランプリ！</div>' : ''}`);
     html += `<div style="padding:0 10px 20px"><button class="pbtn sub" onclick="closeSheet()">とじる（お店を見ながら準備）</button>
-      ${!ready && recStock(s, st).need > 0 ? `<button class="pbtn go" onclick="quickReady()">おすすめどおり しこんで準備OK<small>あと${recStock(s, st).need}個しこむ・値段はそのままでOK</small></button>${s.stock ? `<button class="pbtn sub" onclick="toHost({t:'ready'})">このまま準備OK（仕込み${s.stock}個）</button>` : ''}` : `<button class="pbtn go" ${ready ? 'disabled' : ''} onclick="toHost({t:'ready'})">${ready ? '○ 準備OK（みんなを待ってる）' : '準備OK！（全員OKで開店）'}</button>`}</div>`;
+      ${!ready && recStock(s, st).need > 0 ? `<button class="pbtn go" onclick="quickReady()">おすすめの数をそろえて準備OK<small>あと${recStock(s, st).need}個しこむ・値段はそのままでOK</small></button>${s.stock ? `<button class="pbtn sub" onclick="toHost({t:'ready'})">このまま準備OK（仕込み${s.stock}個）</button>` : ''}` : `<button class="pbtn go" ${ready ? 'disabled' : ''} onclick="toHost({t:'ready'})">${ready ? '○ 準備OK（みんなを待ってる）' : '準備OK！（全員OKで開店）'}</button>`}</div>`;
     out(html);
     return;
   }
@@ -1773,13 +1773,14 @@ let LH = 160; const N = 7, WH = 52;
 let TW = 22, TH = 11, OX = 94, OY = 66;
 function resize() {
   DPR = Math.min(2, devicePixelRatio || 1);
-  CW = cv.clientWidth || Math.min(innerWidth, 480);
+  CW = (cv.parentElement && cv.parentElement.clientWidth) || cv.clientWidth || Math.min(innerWidth, 480);
   SC = 2;
   LW = Math.ceil(CW / SC);
   if (typeof ART !== 'undefined' && ART.ready) LH = (G.view === 'map' && ART.img.map_base) ? mapLH() : Math.ceil(1200 * LW / 1254);
   buf.width = LW; buf.height = LH;
   cv.width = Math.round(CW * DPR); cv.height = Math.round(LH * SC * DPR);
-  cv.style.height = LH * SC + 'px';
+  { const full = LH * SC, ig = document.body.classList.contains('ingame'); const mx = ig ? Math.round(innerHeight * (G.view === 'map' ? 0.34 : 0.4)) : 1e9; const k = Math.min(1, mx / full);
+    cv.style.height = Math.round(full * k) + 'px'; cv.style.width = Math.round(CW * k) + 'px'; }
   TW = Math.max(18, Math.floor(LW * 0.84 / N / 2) * 2); TH = TW / 2;
   OX = Math.round(LW / 2); OY = 66;
 }
