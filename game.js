@@ -2926,7 +2926,7 @@ function layoutScreens() {
     $('#bHost').textContent = '部屋をつくる（友だちを呼ぶ）'; home.appendChild($('#bHost'));
     const jr = $('#bJoin').closest('.grid2'); home.appendChild(jr); if (!$('#lmsg').closest('.invite')) home.appendChild($('#lmsg'));
     const hb = document.createElement('div'); hb.className = 'homebtns';
-    hb.innerHTML = `<button id="hSet">お店の設定<small id="hSetG"></small></button><button id="hHow">あそびかた<small>1分で読める</small></button><button id="hTown">自分の街<small>街づくり</small></button>`;
+    hb.innerHTML = `<button id="hSet">お店の設定<small id="hSetG"></small></button><button id="hHow">あそびかた<small>1分で読める</small></button><button id="hTown">みんなの街<small>街づくり</small></button>`;
     home.appendChild(hb);
     const inv = L.querySelector('.invite'), rs = $('#resumeBox');
     (inv || rs) ? L.classList.add('inv') : 0;

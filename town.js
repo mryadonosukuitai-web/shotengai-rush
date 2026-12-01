@@ -169,7 +169,7 @@ function newOrder(T) {
 }
 const orderOf = T => T.order && TORDERS.find(o => o.id === T.order.id);
 // ===== みんなの商店街：街は「部屋をつくった人の商店街」に1つ =====
-function normTown(t) { const T = Object.assign(newTown(), t || {}); T.mat = Object.assign({}, MAT0, (t && t.mat) || {}); for (const m in T.mat) if (!Number.isFinite(T.mat[m])) T.mat[m] = 0; for (const k in T.g) if (!tItem(T.g[k])) delete T.g[k]; T.inv = T.inv || {}; T.played = T.played || []; T.contrib = T.contrib || {}; return T; }
+function normTown(t) { const T = Object.assign(newTown(), t || {}); T.mat = Object.assign({}, MAT0, (t && t.mat) || newTown().mat); for (const m in T.mat) if (!Number.isFinite(T.mat[m])) T.mat[m] = 0; for (const k in T.g) if (!tItem(T.g[k])) delete T.g[k]; T.inv = T.inv || {}; T.played = T.played || []; T.contrib = T.contrib || {}; return T; }
 // 最初の1回：部屋をつくった人の「自分の街」があれば、そのまま引きつぐ
 function streetTownInit() { const P = loadTown(); const has = P && (Object.keys(P.g).length || Object.keys(P.gr).length); const T = normTown(has ? P : null); if (has) { P.donated = true; saveTown(P); } return T; }
 // 部屋に入った人：前の「自分の街」の素材（建物は半分）を、みんなの商店街に持っていく（1回だけ）
