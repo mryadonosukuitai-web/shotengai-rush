@@ -2204,7 +2204,7 @@ function drawOverlays(dt, s, st, open, pc, door, soldAt, priceAt) {
 }
 // ===== ChatGPTで描いた素材を使う描画 =====
 // 動きのコマがあるお客（歩く4コマ・食べる2コマ・喜ぶ・手をふる）
-const FRAMES = new Set(['c1']), FR_NAMES = ['w0', 'w1', 'w2', 'w3', 'eat0', 'eat1', 'joy', 'wave'];
+const FRAMES = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']), FR_NAMES = ['w0', 'w1', 'w2', 'w3', 'eat0', 'eat1', 'joy', 'wave'];
 const ART = {ready:false, img:{}};
 function makeGold() {
   for (const g in GOLD) { const b = ART.img[GOLD[g].base]; if (!b) continue; const c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight; const x = c.getContext('2d');
