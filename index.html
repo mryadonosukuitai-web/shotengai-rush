@@ -192,6 +192,25 @@ tr.sum td{border-top:2px solid var(--brown)}
 .code{font-size:40px;letter-spacing:.25em;text-align:center;margin:2px 0}
 .plist div{padding:7px 0;border-bottom:1px dashed var(--brown2);display:flex;justify-content:space-between;font-size:14px}
 .chip{display:inline-block;width:12px;height:12px;border:2px solid var(--brown);border-radius:3px;vertical-align:-1px;margin-right:4px}
+
+/* 街づくり */
+#sTown .thead{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 0}
+#sTown .tlv{font-size:17px}#sTown .tnig{font-size:13px;color:#8a5a12}
+#tMats{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px 0}#tMats .tm{background:var(--cream);border:2px solid var(--brown);border-radius:8px;padding:1px 6px;font-size:13px}#tMats .tm b{font-weight:normal;font-size:11px;color:#8a5a12;margin-right:3px}
+#tQuest{margin:6px 10px 0;background:#fff3c4;border:2px solid #e8a33a;border-radius:8px;padding:5px 8px;font-size:13px;line-height:1.45}#tQuest .trew{display:block;font-size:11px;color:#8a5a12}
+#tcvWrap{position:relative;margin:6px 10px 0;border:3px solid var(--brown);border-radius:10px;overflow:hidden;background:#cfeaf7}
+#tcv{display:block;width:100%;touch-action:none}
+#tcvWrap .tz{position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:4px}#tcvWrap .tz button{width:34px;height:34px;font-family:inherit;font-size:18px;border:2px solid var(--brown);border-radius:8px;background:#fff8e8}
+#tmsg{margin:4px 10px 0;font-size:13px;min-height:19px;color:#4a2f1b}
+#tCats{display:flex;gap:4px;overflow-x:auto;padding:6px 10px 0;scrollbar-width:none}#tCats .tcat{flex:0 0 auto;font-family:inherit;font-size:13px;border:2px solid var(--brown);border-radius:8px;background:#fff8e8;padding:4px 8px}#tCats .tcat.on{background:#ffd96b}#tCats .tcat.del.on{background:#ff9b8a}
+#tItems{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 10px calc(90px + env(safe-area-inset-bottom))}
+#tItems .tit{font-family:inherit;display:flex;flex-direction:column;align-items:center;border:2px solid var(--brown);border-radius:8px;background:#fff8e8;padding:4px 2px;min-height:82px}#tItems .tit.on{background:#ffd96b;box-shadow:0 0 0 2px #ffcf3a}#tItems .tit:disabled{opacity:.45}
+#tItems .tit.wide{grid-column:span 3;min-height:0;padding:8px}
+#tItems .tit img{height:40px;max-width:90%;object-fit:contain}#tItems .tn{font-size:12px}#tItems .tc{font-size:10px;color:#8a5a12;line-height:1.3}
+#tItems .tsw{width:40px;height:22px;margin:6px 0 10px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.tsw.g_road{background:#d9c39a}.tsw.g_stone{background:#cfcfd4}.tsw.g_bloom{background:radial-gradient(#ff7fa8 20%,#a9da84 22%)}.tsw.g_water{background:#7cc8ec}.tsw.g_grass{background:#9fd27a}
+#tItems .tspot{grid-column:span 3;border:2px dashed #b89a72;border-radius:8px;padding:5px 8px;font-size:13px;background:#fffdf5}#tItems .tspot.ok{border-style:solid;background:#fff3c4}
+#tBack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(440px,90vw);z-index:5}
 </style>
 </head>
 <body>
@@ -214,7 +233,23 @@ tr.sum td{border-top:2px solid var(--brown)}
       <div class="grid2"><input id="iCode" maxlength="4" placeholder="コード" style="text-transform:uppercase;letter-spacing:.3em;text-align:center"><button class="pbtn" id="bJoin">参加</button></div>
       <div id="lmsg"></div>
     </div></div>
+    <div class="win"><div class="ttl">街づくり（ひとりで）</div><div class="bd note">試合でもらった素材で、自分だけの街をつくる。道を引いて、お店と名所を建てて、かくし名所をさがそう。<div id="lTown"></div>
+      <button class="pbtn" onclick="openTown('sLobby')">自分の街をひらく</button></div></div>
     <div class="win"><div class="ttl">あそびかた</div><div class="bd note">寂れた商店街に、5人までで1店ずつお店を出す。1日1分×8日（じっくりなら16日）。最後の日にいちばん稼いでた人が優勝。<br><b>みんなで</b>：お金を出し合ってアーケードや駐車場を建て、商店街を観光名所にする。<br><b>ひとりで</b>：仕込み・値段・メニュー開発・スタッフでいちばん稼ぐ。<br>毎日の決算で経営の考え方が身につく。</div></div>
+  </div>
+
+
+  <!-- 街づくり -->
+  <div class="screen" id="sTown">
+    <div class="logo"><div class="t">街づくり</div></div>
+    <div class="thead" id="tHead"></div>
+    <div id="tMats"></div>
+    <div id="tQuest"></div>
+    <div id="tcvWrap"><canvas id="tcv"></canvas><div class="tz"><button id="tZin">＋</button><button id="tZout">－</button></div></div>
+    <div id="tmsg">下から置きたいものを選んで、マスをタップ</div>
+    <div id="tCats"></div>
+    <div id="tItems"></div>
+    <button class="pbtn go" id="tBack">もどる</button>
   </div>
 
   <!-- 待合室 -->
@@ -254,6 +289,7 @@ tr.sum td{border-top:2px solid var(--brown)}
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=95"></script>
+<script src="game.js?v=96"></script>
+<script src="town.js?v=3"></script>
 </body>
 </html>

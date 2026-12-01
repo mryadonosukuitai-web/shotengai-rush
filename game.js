@@ -1199,7 +1199,7 @@ function onState(st) {
     renderViewBar();
     renderGame();
     const tag = st.ph + ':' + st.day;
-    if ((st.ph === 'report' || st.ph === 'end') && sheetSeen !== tag) { sheetSeen = tag; openSheet(st.ph === 'end' ? 'end' : 'report'); const mh = me() && me().hist[me().hist.length - 1]; if (mh && mh.best && st.ph === 'report') { celeQ.push(['売上の自己ベスト！', '', `今日の売上${yen(mh.rev)}。きのうまでの最高をこえたぜー！`, Date.now()]); } }
+    if ((st.ph === 'report' || st.ph === 'end') && sheetSeen !== tag) { sheetSeen = tag; if (st.ph === 'end' && me() && typeof townAward === 'function') { try { G.townGot = townAward(st, me()) || G.townGot; } catch (e) {} } openSheet(st.ph === 'end' ? 'end' : 'report'); const mh = me() && me().hist[me().hist.length - 1]; if (mh && mh.best && st.ph === 'report') { celeQ.push(['売上の自己ベスト！', '', `今日の売上${yen(mh.rev)}。きのうまでの最高をこえたぜー！`, Date.now()]); } }
     if (st.ph === 'day' && $('#sheet').classList.contains('on') && sheetMode === 'report') closeSheet();
     if (sheetMode === 'report' || sheetMode === 'end') renderSheet();
     else if (sheetMode) renderSheet();
@@ -1697,6 +1697,7 @@ function renderSheet() {
       <div style="text-align:center" class="note">${esc(s.shop)}・${DAYS}日間のもうけ ${yen(score(s))}${s.style ? '<br>' + esc(s.style[0]) : ''}</div>
       ${mineAw.length ? `<div style="text-align:center;font-size:16px;margin-top:4px">${mineAw.map(esc).join('　')} を受賞！</div>` : ''}
       <div class="note" style="text-align:center;margin-top:6px">レシピ${s.menus.length}品・飾り${(s.decor || []).length}個・コンボ${(s.combos || []).length}は<b>次の期に持ち越し</b>${meRec.seasons ? `<br>あなたの通算：${meRec.seasons}試合・優勝${meRec.wins || 0}回` : ''}</div>`);
+    if (G.townGot) html += W('街づくりの素材をもらった', `<div style="text-align:center;font-size:15px">${costTxt(G.townGot)}</div><div class="note" style="text-align:center">${esc(s.genre ? (GENRES.find(g => g.id === s.genre) || {}).name || '' : '')}のお店も、自分の街に建てられるようになった</div><button class="pbtn" onclick="openTown('game')">自分の街をひらく</button>`);
     if (st.mvp) html += W('この試合のMVP事件', `<div style="font-size:17px;text-align:center;line-height:1.5">${esc(st.mvp.text)}</div><div class="note" style="text-align:center">${st.mvp.day}日目・リアクション${st.mvp.n}個</div>`);
     html += `<div style="padding:0 10px"><button class="pbtn go" onclick="shareResult()">結果を画像にしてLINEでシェア</button></div>`;
     if (tm) html += W('みんなの結果', `<div style="text-align:center;font-size:36px">${tm.stage[2]}</div><div style="text-align:center;font-size:18px">商店街は「${esc(tm.stage[1])}」に！</div><div class="note" style="text-align:center">長いゴール「${STAGE_GOAL()}」まで あと${Math.max(0, STAGES.length - 1 - STAGES.findIndex(x => x[1] === tm.stage[1]))}段階。街は次の試合も続く</div><div class="note" style="text-align:center">第${tm.season}期・建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}　来たお店 ${(tm.fac || []).map(id => FACILITIES.find(x => x.id === id).icon).join('') || 'なし'}<br>街は保存された。次は第${tm.season + 1}期から続き！</div>`);
