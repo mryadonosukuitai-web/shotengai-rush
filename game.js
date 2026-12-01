@@ -1183,6 +1183,18 @@ function modeResult(st) {
   if (st.mode === 'boss') { const boss = live.find(x => x.id === st.bossId); const town = live.filter(x => x.id !== st.bossId); const b = boss ? score(boss) : 0, t = avg(town) * BOSS_K; return {kind:'boss', a:b, b:t, la:'ボス' + (boss ? '（' + boss.shop + '）' : ''), lb:'商店街（平均×' + BOSS_K + '）', win:b >= t ? 0 : 1}; }
   return null;
 }
+// 仲間の印（チーム戦・ボス戦）
+function sideTag(st, me, x) {
+  if (st.mode === 'team') { const t = x.team || 0, same = t === (me.team || 0); return `<span class="sidetag" style="background:${TEAM_C[t]}">${same ? '仲間' : '相手'}</span>`; }
+  if (st.mode === 'boss') return x.id === st.bossId ? '<span class="sidetag" style="background:#6b3fa0">ボス</span>' : me.id === st.bossId ? '' : '<span class="sidetag" style="background:#4a9a5a">仲間</span>';
+  return '';
+}
+function teamLine(st, me) {
+  if (st.mode === 'team') { const t = me.team || 0, mates = st.shops.filter(x => x.id !== me.id && (x.team || 0) === t);
+    return `あなたは <b style="color:${TEAM_C[t]}">${TEAM_N[t]}</b>・仲間：${mates.length ? mates.map(x => esc(x.shop)).join('・') : 'なし'}`; }
+  if (st.mode === 'boss') { const b = st.shops.find(x => x.id === st.bossId); return me.id === st.bossId ? 'あなたが<b>ボス</b>。ほかの4店はみんな敵' : `ボスは <b>${esc(b ? b.name : '')}</b>。ほかの店はみんな仲間`; }
+  return '';
+}
 const sameSide = (H, a, b) => H.mode === 'team' ? (a.team || 0) === (b.team || 0) : H.mode === 'boss' ? (a.id !== H.bossId && b.id !== H.bossId) : false;
 const MODS = [
   {id:'ramen', name:'食事ブーム', text:'食事のメニューにお客が寄る', cat:'食事'},
@@ -1657,6 +1669,8 @@ function renderGame() {
   cashTo(Math.round(s.cash), st.ph === 'day');
   $('#repbar i').style.width = Math.round(s.rep * 100) + '%';
   { const sg = stageOf2(st.act || 0); setHTML($('#rankl'), `${sg.cur[2]} ${sg.cur[1]}`); }
+  { const tc = $('#teamChip'); if (tc) { const on = st.mode === 'team' || st.mode === 'boss'; tc.style.display = on ? '' : 'none';
+    if (on) { const t = s.team || 0; tc.style.background = st.mode === 'team' ? TEAM_C[t] : s.id === st.bossId ? '#6b3fa0' : '#4a9a5a'; setHTML(tc, st.mode === 'team' ? TEAM_N[t] : s.id === st.bossId ? 'ボス' : '商店街チーム'); } } }
   const ev = st.ph === 'day' ? st.ev : st.nev;
   { const dd = st.ph === 'day' ? st.shops.find(x => x.duel && x.duel.day === st.day && (x.id === s.id || x.duel.to === s.id)) : null; const o = dd && st.shops.find(y => y.id === (dd.id === s.id ? dd.duel.to : dd.id));
     if (o) { const my = s.d.rev, th = o.d ? o.d.rev : 0, lead = my >= th; if (G.duelLead !== undefined && G.duelLead !== lead && st.tl <= 12) celebrate(lead ? 'まくった！' : 'まくられた！', '', ''); G.duelLead = lead;
@@ -1904,9 +1918,9 @@ function panelHTML(tab, s, st) {
       const lastDay = st.day === DAYS || (st.ph === 'report' && st.day === DAYS - 1);
       // 全員を1画面に：1人＝名前の行＋ボタン1列（ちょっかい5つ＋のぞく）
       return `<div class="frtop"><span>ちょっかい・おたすけ <b>あと${left}回</b>（1日3回）</span><button class="frq" onclick="G.frHelp=!G.frHelp;renderGame()">${G.frHelp ? 'とじる' : '？せつめい'}</button></div>${lastDay ? '<div class="frlast">最終日は包囲網：1位の店へのちょっかいが半額</div>' : ''}` +
-        (G.frHelp ? `<div class="frhelp">${Object.values(TEASES).map(T => `<div><b>${T.name}</b> ${T.cost ? yen(T.cost) : '無料'}：${esc(T.text)}</div>`).join('')}<div><b>のぞく</b>：相手のお店の中を見る</div></div>` : '') +
-        others.map(x => `<div class="frrow"><div class="frhd"><span class="chip" style="background:${x.color}"></span><b class="ell">${esc(x.shop)}</b><span class="frinfo">${rankOfId(x.id)}位・${yen(x.price)}・今日${x.d.sold}個${x.stock === 0 ? '・<span class="neg">品切れ</span>' : ''}${x.queue >= 5 ? '・行列' + x.queue : ''}</span><button class="frlike" data-a="like" data-to="${x.id}" ${(x.likedToday || []).includes(String(s.id)) ? 'disabled' : ''}>いいね${x.likes || 0}</button></div>
-          <div class="frbtns">${Object.entries(TEASES).map(([k, T]) => `<button class="${T.bad ? 'bad' : ''}" data-a="tease" data-k2="${k}" data-to="${x.id}" ${left <= 0 || x.bankrupt ? 'disabled' : ''}>${T.name}<small>${T.cost ? yen(teaseCost(T, s, st.shops, x, st.day === DAYS)) : '無料'}</small></button>`).join('')}<button data-a="peek" data-to="${x.id}">のぞく<small>お店</small></button></div></div>`).join('');
+        (teamLine(st, s) ? `<div class="frteam">${teamLine(st, s)}</div>` : '') + (G.frHelp ? `<div class="frhelp">${Object.values(TEASES).map(T => `<div><b>${T.name}</b> ${T.cost ? yen(T.cost) : '無料'}：${esc(T.text)}</div>`).join('')}<div><b>のぞく</b>：相手のお店の中を見る</div></div>` : '') +
+        others.map(x => `<div class="frrow"><div class="frhd"><span class="chip" style="background:${x.color}"></span>${sideTag(st, s, x)}<b class="ell">${esc(x.shop)}</b><span class="frinfo">${rankOfId(x.id)}位・${yen(x.price)}・今日${x.d.sold}個${x.stock === 0 ? '・<span class="neg">品切れ</span>' : ''}${x.queue >= 5 ? '・行列' + x.queue : ''}</span><button class="frlike" data-a="like" data-to="${x.id}" ${(x.likedToday || []).includes(String(s.id)) ? 'disabled' : ''}>いいね${x.likes || 0}</button></div>
+          <div class="frbtns">${Object.entries(TEASES).map(([k, T]) => `<button class="${T.bad ? 'bad' : ''}" data-a="tease" data-k2="${k}" data-to="${x.id}" ${left <= 0 || x.bankrupt || (T.bad && sameSide(st, s, x)) ? 'disabled' : ''}>${T.name}<small>${T.cost ? yen(teaseCost(T, s, st.shops, x, st.day === DAYS)) : '無料'}</small></button>`).join('')}<button data-a="peek" data-to="${x.id}">のぞく<small>お店</small></button></div></div>`).join('');
     }
     case 'rival': {
       const rk = [...st.shops].sort((a, b) => score(b) - score(a));
@@ -2040,12 +2054,12 @@ function renderSheet() {
         const mine = x.id === s.id;
         return `${!x.bot && !x.online && !x.bankrupt ? '<div class="note" style="margin:4px 6px -2px;color:#c0392b">↓ おるす中（おまかせ営業）</div>' : ''}<div class="sbrow${mine ? ' me' : ''}">
           <div style="font-size:20px;width:26px;text-align:center">${`<span class="rk rk${i}">${i + 1}</span>`}</div>${face(x)}
-          <div style="flex:1;line-height:1.3;min-width:0"><div class="ell"><span class="chip" style="background:${x.color}"></span><b>${esc(x.shop)}</b> <span style="font-size:11px;opacity:.7">${esc(x.name)}${x.bot && x.persona ? '・' + esc((PERSONAS.find(p => p[0] === x.persona) || [])[1] || '') : ''}</span></div><span class="sbsub">今日の売上 ${yen(x.d.rev)}</span></div>
+          <div style="flex:1;line-height:1.3;min-width:0"><div class="ell"><span class="chip" style="background:${x.color}"></span>${x.id !== s.id ? sideTag(st, s, x) : ''}<b>${esc(x.shop)}</b> <span style="font-size:11px;opacity:.7">${esc(x.name)}${x.bot && x.persona ? '・' + esc((PERSONAS.find(p => p[0] === x.persona) || [])[1] || '') : ''}</span></div><span class="sbsub">今日の売上 ${yen(x.d.rev)}</span></div>
           <div class="sbnum"><span class="${score(x) < 0 ? 'neg' : ''}">${yen(score(x))}</span><small>${arrow}</small></div></div>`;
       }).join('');
       const myI = rk.findIndex(x => x.id === s.id);
       const gap = myI > 0 ? `<div class="note sbgap">1つ上の${esc(rk[myI - 1].shop)}まで あと <b>${yen(score(rk[myI - 1]) - score(s))}</b></div>` : `<div class="note sbgap">いま1位！ 2位とは ${yen(score(s) - (rk[1] ? score(rk[1]) : 0))}差</div>`;
-      html += (() => { const MR = modeResult(st); if (!MR) return ''; const lead = MR.win === 0 ? MR.la : MR.lb; return W(MR.kind === 'team' ? 'チーム戦の途中経過' : 'ボス戦の途中経過', `<div style="display:flex;justify-content:space-around;text-align:center;gap:6px"><div><b style="color:${TEAM_C[0]}">${esc(MR.la)}</b><br><span style="font-size:18px">${yen(MR.a)}</span></div><div style="align-self:center">vs</div><div><b style="color:${TEAM_C[1]}">${esc(MR.lb)}</b><br><span style="font-size:18px">${yen(MR.b)}</span></div></div><div class="note" style="text-align:center">いまリードしているのは <b>${esc(lead)}</b></div>`); })();
+      html += (() => { const MR = modeResult(st); if (!MR) return ''; const lead = MR.win === 0 ? MR.la : MR.lb; return W(MR.kind === 'team' ? 'チーム戦の途中経過' : 'ボス戦の途中経過', `<div style="display:flex;justify-content:space-around;text-align:center;gap:6px"><div><b style="color:${TEAM_C[0]}">${esc(MR.la)}</b><br><span style="font-size:18px">${yen(MR.a)}</span></div><div style="align-self:center">vs</div><div><b style="color:${TEAM_C[1]}">${esc(MR.lb)}</b><br><span style="font-size:18px">${yen(MR.b)}</span></div></div><div class="note" style="text-align:center">いまリードしているのは <b>${esc(lead)}</b></div>${MR.kind === 'team' ? `<div style="display:flex;justify-content:space-around;gap:6px;font-size:12px;margin-top:4px">${[0, 1].map(t => `<div style="text-align:center">${st.shops.filter(x => (x.team || 0) === t).map(x => x.id === G.myShop ? `<b>${esc(x.shop)}（あなた）</b>` : esc(x.shop)).join('<br>')}</div>`).join('')}</div>` : ''}${teamLine(st, st.shops.find(x => x.id === G.myShop) || {}) ? `<div class="note" style="text-align:center">${teamLine(st, st.shops.find(x => x.id === G.myShop) || {})}</div>` : ''}`); })();
       { const myRk = rk.findIndex(x => x.id === s.id) + 1; html += `<div class="sbhead"><div class="sbday">${st.day}日目 おわり</div><div class="sbme"><span class="sbmei">あなたは</span><b class="rkbig rkb${myRk <= 3 ? myRk : 0}">${myRk}位</b></div>${h ? (() => { const out = Math.max(0, h.rev - h.net), mat = (h.cogs || 0) + (h.waste || 0), oth = Math.max(0, out - mat - (h.wage || 0) - (h.rent || 0)); return `<div class="sbtoday">入った <b>${yen(h.rev)}</b>　出た <b class="neg">${yen(out)}</b>　もうけ <b class="${h.net < 0 ? 'neg' : ''}">${yen(h.net)}</b></div><div class="sbout">出たお金：材料${yen(mat)}${h.wage ? `・スタッフ${yen(h.wage)}` : ''}・家賃${yen(h.rent || 0)}${oth ? `・ほか${yen(oth)}` : ''}</div>`; })() : ''}${myRk > 1 ? `<div class="sbwhy">${whyBehind(s, rk[0], h)}</div>` : ''}</div>`; }
       html += W(`順位（もうけの合計）`, rows + gap + (st.day <= 1 ? `<div class="note" style="text-align:center">1日目は仕込み代と家賃（¥2,000）で、みんなマイナスになりやすい。2日目から取り返す</div>` : st.day >= 3 ? `<div class="note" style="text-align:center">まちづくりへの出資は、もうけから引かない</div>` : ''), 'sb');
       const fold = expSeasons() < 1; html += '<!--FOLD-->';

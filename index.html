@@ -64,6 +64,9 @@ label{display:block;font-size:13px;margin:12px 0 6px}
 .bar{height:8px;border:2px solid var(--brown);border-radius:6px;background:#fff;overflow:hidden;flex:1}
 .bar i{display:block;height:100%;background:var(--mustard)}
 #hudRow2{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px}
+#teamChip{flex:none;color:#fff;font-weight:bold;font-size:11px;padding:1px 6px;border-radius:8px;border:2px solid var(--ol,#3b2414);text-shadow:none;cursor:pointer}
+.sidetag{flex:none;color:#fff;font-size:10px;font-weight:bold;padding:0 4px;border-radius:6px;margin-right:3px}
+.frteam{font-size:12px;padding:4px 8px;margin:0 0 4px;background:#fff8e6;border-radius:6px}
 #evline{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #quick{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:8;background:var(--cream);border-top:3px solid var(--brown);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px;align-items:center}
 #quick.on{display:flex}
@@ -499,7 +502,7 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
   <div class="screen" id="game">
     <div id="hud">
       <div id="hudRow"><span class="day" id="dayl"></span><div class="bar" id="timebar"><i></i></div><span id="tleft" style="font-size:12px"></span><span class="pill" id="cash"></span><button class="sndbtn" onclick="SND.cycle()"></button></div>
-      <div id="hudRow2"><span>人気</span><div class="bar" id="repbar" style="flex:0 0 70px"><i></i></div><div id="evline"></div><span id="rankl" style="display:none"></span></div>
+      <div id="hudRow2"><span id="teamChip" style="display:none" onclick="event.stopPropagation();const b=document.querySelector('.tb[data-t=friends]');if(b&&!b.offsetParent){const d=document.getElementById('drawerBtn');if(d)d.click()}setTimeout(()=>{const c=document.querySelector('.tb[data-t=friends]');if(c)c.click()},60)"></span><span>人気</span><div class="bar" id="repbar" style="flex:0 0 70px"><i></i></div><div id="evline"></div><span id="rankl" style="display:none"></span></div>
       <div id="orderbar" style="margin:6px -10px -6px"></div>
     </div>
     <div id="viewbar"></div><div id="roomWrap"><canvas id="room"></canvas><button id="mapAllBtn"></button><div id="cele"><div class="box"><div class="big"><span id="celeIcon"></span><span id="celeBig"></span></div><div class="msg" id="celeMsg"></div></div></div><div id="cook"><div class="cw"><div class="ttl">仕込み中</div><div class="bd"><div id="cookBig"></div><div id="cookSteps"></div><div class="prog"><i id="cookBar"></i></div></div></div></div></div>
