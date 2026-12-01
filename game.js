@@ -1956,7 +1956,7 @@ function moveAgents(dt) {
     if (a.st === 'eat') { a.t -= dt; if (a.t <= 0) leave(a); continue; }
     const tg = a.path[0];
     if (!tg) {
-      if (a.st === 'toseat') { a.st = 'eat'; a.t = 3 + Math.random() * 2; say(a, a.say || pick(sayPool()), 2); }
+      if (a.st === 'toseat') { a.st = 'eat'; a.t = 3 + Math.random() * 2; say(a, a.say || pick(sayPool()), 2); a.react = (a.stars || 3) >= 4 ? 'joy' : 'wave'; a.reactT = 1.3; }
       else if (a.st === 'peek') { leave(a, true ? pick(['行列ブッチギレ〜〜！！', 'すまない！また今度来るべー！', '並ぶのは今度やるべ！']) : '混んでる…'); }
       else if (a.st === 'leave') a.gone = true;
       continue;
@@ -2203,6 +2203,8 @@ function drawOverlays(dt, s, st, open, pc, door, soldAt, priceAt) {
   ctx.fillStyle = '#4a2f1b'; ctx.fillText(pt, tg[0], tg[1] + 2.5);
 }
 // ===== ChatGPTで描いた素材を使う描画 =====
+// 動きのコマがあるお客（歩く4コマ・食べる2コマ・喜ぶ・手をふる）
+const FRAMES = new Set(['c1']), FR_NAMES = ['w0', 'w1', 'w2', 'w3', 'eat0', 'eat1', 'joy', 'wave'];
 const ART = {ready:false, img:{}};
 function makeGold() {
   for (const g in GOLD) { const b = ART.img[GOLD[g].base]; if (!b) continue; const c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight; const x = c.getContext('2d');
@@ -2214,6 +2216,7 @@ function makeGold() {
 }
 (function loadArt() {
   const names = ['map_base.jpg', 'b_shut1.png', 'b_shut2.png', 'b_bakery.png', 'b_cafe.png', 'b_ramen.png', 'b_korean.png', 'b_wagashi.png', 'b_veg.png', 'b_book.png', 'b_bath.png', 'b_game.png', 'b_flower.png', 'b_sauna.png', 'b_takoyaki.png', 'b_izakaya.png', 'b_dagashi.png', 'b_record.png', 'b_salon.png', 'b_laundry.png', 'b_onsen.png',
+    ...[...FRAMES].flatMap(c => FR_NAMES.map(f => c + '_' + f + '.png')),
     ...DECOR.filter(x => !x.gold).map(x => x.id + '.png'), ...Object.keys(RECIPES).map(k => 'f_' + k.replace('+', '_') + '.png'), 'f_fail.png', ...['shop', 'friends', 'town', 'menu', 'staff', 'bank'].map(k => 'i_' + k + '.png'), 'm_yagura.png', 'm_takoyaki.png', 'm_statue.png', 'm_arch.png', 'g_cafe_counter.png', 'g_cafe_shelf.png', 'g_cafe_poster.png', 'g_cafe_table.png', 'g_ramen_counter.png', 'g_ramen_shelf.png', 'g_ramen_sign.png', 'g_ramen_stool.png', 'g_korean_table.png', 'g_korean_jars.png', 'g_korean_neon.png', 'g_korean_stool.png', 'g_onsen_bath.png', 'g_onsen_bandai.png', 'g_onsen_milk.png', 'g_sauna_stove.png', 'g_sauna_bench.png', 'g_sauna_cold.png', 'g_tako_stall.png', 'g_iza_grill.png', 'g_iza_shelf.png', 'g_iza_lantern.png', 'g_dag_shelf.png', 'g_dag_gacha.png', 'g_rec_shelf.png', 'g_rec_player.png', 'g_rec_poster.png', 'g_salon_chair.png', 'g_salon_shampoo.png', 'g_salon_pole.png', 'g_laundry_washer.png', 'g_towel_shelf.png', 'x_deck.png', 'x_stairs.png', 'x_parasol.png', 'x_garden.png', 'p_lantern.png', 'p_stage.png', 'p_parking.png', 'p_gate.png', 'p_tourist.png', 'p_fountain.png', 'room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
     'c1.png', 'c2.png', 'c3.png', 'c4.png', 'c5.png', 'c6.png', 'c7.png', 'c8.png', 's1.png', 's2.png', 's3.png', 's4.png'];
   let left = names.length;
@@ -2378,8 +2381,17 @@ function drawRoomArt(dt) {
     G.rushFx = (G.rushFx || []).filter(f => (f.t += dt) < 0.8); for (const f of G.rushFx) { ctx.globalAlpha = 1 - f.t / 0.8; ctx.font = '8px "DotGothic16",sans-serif'; ctx.fillStyle = '#e05a4f'; ctx.textAlign = 'center'; ctx.fillText('いそげ！', f.x, f.y - f.t * 20); ctx.globalAlpha = 1; }
   }
 }
+// 動きのコマがあるお客（ChatGPTで作ったドット絵の連続コマ）。歩く4コマ・食べる2コマ・喜ぶ・手をふる
+const hasFr = n => FRAMES.has(n) && ART.img[n + '_w0'];
+function frameOf(a) { // いまの動きに合うコマ
+  const n = a.img || 'c1';
+  if (a.st === 'eat') { if ((a.reactT || 0) > 0 && a.react) return n + '_' + a.react; return n + (Math.floor(animTime * 2.6 + (a.seed || 0)) % 2 ? '_eat1' : '_eat0'); }
+  if (a.walk) return n + '_w' + (Math.floor(animTime * 7 + (a.seed || 0) * 3) % 4);
+  return n + '_w1';
+}
 let artFace = new WeakMap();
 function artPerson(a, scale) {
+  if (hasFr(a.img || 'c1')) return artPersonFr(a, scale);
   const name = a.img || 'c1'; const im = ART.img[name];
   const [x, y] = iso(a.x, a.y);
   const lx = artFace.get(a); artFace.set(a, x);
@@ -2393,6 +2405,22 @@ function artPerson(a, scale) {
     if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
       if (t0) { const [cx, cy] = iso((t0[0] + 0.35 + a.seat[0]) / 2, (t0[1] + 0.35 + a.seat[1]) / 2); const fk = 'f_' + menu(a.order).fk; if (ART.img[fk]) drawImg(fk, cx, cy - h * 0.55, w * 0.5); } }
   } else drawImg(name, x, y - h - bob, w, a.flip);
+}
+
+function artPersonFr(a, scale) {
+  const [x, y] = iso(a.x, a.y);
+  const lx = artFace.get(a); artFace.set(a, x);
+  if (lx !== undefined && Math.abs(x - lx) > 0.01) a.flip = x > lx;
+  if (a.reactT > 0) a.reactT -= 1 / 60;
+  const fn = frameOf(a), im = ART.img[fn]; const w = im.naturalWidth * scale, h = im.naturalHeight * scale;
+  const base = ART.img[(a.img || 'c1') + '_w1'], bw = base.naturalWidth * scale;
+  ctx.fillStyle = 'rgba(60,30,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, bw * 0.32, bw * 0.1, 0, 0, 7); ctx.fill();
+  if (a.st === 'eat') {
+    const hop = a.react === 'joy' && a.reactT > 0 ? Math.abs(Math.sin(animTime * 10)) * 2.5 : 0;
+    drawImg(fn, x, y - h - 2 - hop, w, a.flip);
+    if (a.order && a.seat && !['onsen', 'sauna', 'salon', 'record'].includes(viewGenre())) { const t0 = ART_SPOTS.tables.find(([tx, ty]) => Math.abs(tx - 0.1 - a.seat[0]) + Math.abs(ty + 0.85 - a.seat[1]) < 0.01 || Math.abs(tx + 0.85 - a.seat[0]) + Math.abs(ty - 0.1 - a.seat[1]) < 0.01);
+      if (t0) { const [cx, cy] = iso((t0[0] + 0.35 + a.seat[0]) / 2, (t0[1] + 0.35 + a.seat[1]) / 2); const fk = 'f_' + menu(a.order).fk; if (ART.img[fk]) drawImg(fk, cx, cy - bw * 0.9, bw * 0.5); } }
+  } else drawImg(fn, x, y - h, w, a.flip);
 }
 
 // マップの描画
@@ -2514,10 +2542,11 @@ function drawMap(dt) {
       else { a.flip = dx > 0; a.x += dx / d * sp; a.y += dy / d * sp; a.walk = true; }
     } else if (a.st === 'wander') { if (Math.random() < dt * 0.6) a.path.push(pick(MAP.walk)); }
     else a.gone = true;
-    const im = ART.img[a.img]; if (!im) continue;
+    const im0 = ART.img[a.img]; if (!im0) continue;
     items.push({y:a.y, f:() => {
-      const [x, y] = mp([a.x, a.y]); const h = 64 * k, w = h * im.naturalWidth / im.naturalHeight;
-      const bob = a.walk ? (Math.floor(animTime * 8 + a.seed) % 2) * 0.6 : 0;
+      const im = hasFr(a.img) ? ART.img[frameOf(a)] : im0;
+      const [x, y] = mp([a.x, a.y]); const h = 64 * k * (im === im0 ? 1 : im.naturalHeight / ART.img[a.img + '_w1'].naturalHeight), w = h * im.naturalWidth / im.naturalHeight;
+      const bob = a.walk && im === im0 ? (Math.floor(animTime * 8 + a.seed) % 2) * 0.6 : 0;
       ctx.fillStyle = 'rgba(60,30,10,.22)'; ctx.beginPath(); ctx.ellipse(x, y, w * 0.3, w * 0.09, 0, 0, 7); ctx.fill();
       if (a.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, y - h - bob, w, h); ctx.restore(); }
       else ctx.drawImage(im, x - w / 2, y - h - bob, w, h);
