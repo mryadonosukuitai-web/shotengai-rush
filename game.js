@@ -689,7 +689,7 @@ class Host {
       this.addEv(`${s.shop}が「${mi.emoji}${mi.name}」を初発見`);
       this.say(`${s.shop} が新メニュー「${mi.emoji}${mi.name}」を初発見！ブッチギレ〜〜！！図鑑${this.zukan.size - GENRES.length - 1}/${ZUKAN_TOTAL}`);
     } else this.say(`${s.shop} が「${mi.emoji}${mi.name}」を開発したぜー！`);
-    this.toast(s, `新メニュー「${mi.emoji}${mi.name}」かなりかっけぇよ〜 魅力${mi.appeal}・原価${yen(mi.cost)}。「看板メニュー」から切り替えられる`);
+    this.toast(s, `新メニュー「${mi.emoji}${mi.name}」ができた！ おいしさ${mi.appeal}・材料代${yen(mi.cost)}・目安の値段${yen(mi.ref)}。「メニュー」タブでタップすると切りかわる`);
   }
   appeal(s) {
     const cook = s.staff.reduce((a, c) => Math.max(a, c.cook), 0);
@@ -1660,9 +1660,9 @@ function renderGame() {
   else if (G.placing && G.view === 'shop' && !G.peek) { const D = DECOR.find(x => x.id === G.placing); tut = `<div style="display:flex;align-items:center;gap:6px"><span style="flex:1">「${esc(D ? D.name : '')}」を置く○をタップ</span><button class="pbtn sub" style="margin:0;padding:3px 8px;width:auto;font-size:11px" onclick="G.placing=null;renderGame()">やめる</button></div>`; }
   else if (chOn) { const C = G.choice; const sec = Math.ceil((C.until - Date.now()) / 1000); const mg0 = Math.max(0, s.price - s.unit), ex0 = Math.max(0, 6 - s.staff.length * 2); const hint = C.k === 'group' ? `受けると+${yen(12 * mg0)}／行列が${ex0}人伸びて最大−${yen(ex0 * mg0)}・仕込み${s.stock}個${s.stock >= 12 ? '' : '（足りない！）'}` : C.k === 'sale' ? `いま仕込み${s.stock}個・きのう売れた${(s.hist[s.hist.length - 1] || {}).sold || 0}個` : C.k === 'jv' ? `いま手元${yen(s.cash)}。空き店舗に2号店を出して、売上が出たら毎日分け前が入る` : `いま${yen(s.price)} → ${yen(Math.max(50, Math.round(s.price * 0.9 / 50) * 50))}`; tut = `<div class="chq">${esc(C.q)} <span style="color:#fff36b">${sec}秒</span></div><div style="font-size:11px">${hint}</div><div class="grid2" style="margin-top:3px"><button class="pbtn" style="margin:0;padding:4px 0;font-size:13px" data-ch="1">${esc(C.a)}</button><button class="pbtn sub" style="margin:0;padding:4px 0;font-size:13px" data-ch="0">${esc(C.b)}</button></div><div class="prog" style="height:5px;margin-top:4px"><i style="width:${Math.max(0, (C.until - Date.now()) / 150)}%"></i></div>`; }
   else
-  if (!G.tutDone && st.day <= 1 && (st.ph === 'day' || st.day === 0) && !s.bankrupt) {
+  if (!G.tutDone && NOV() && st.day <= 1 && (st.ph === 'day' || st.day === 0) && !s.bankrupt) {
     if (s.stock === 0) tut = st.ph === 'day' ? '② 仕込みが0個！ 下の「10個たす」を押そう' : '② やること：右下のオレンジのボタンを押すだけ';
-    else if (st.ph === 'day') { tut = '③ 開店！ 街のマップでお客が来るのを見よう'; if (!G.tutT) G.tutT = Date.now(); if (Date.now() - G.tutT > 7000) { G.tutDone = true; tut = ''; } }
+    else if (st.ph === 'day') { tut = '③ 開店！ お店の中でお客が来るのを見よう'; if (!G.tutT) G.tutT = Date.now(); if (Date.now() - G.tutT > 7000) { G.tutDone = true; tut = ''; } }
     else tut = '③ 右下の「準備OK」を押すと開店';
   }
   G.tutStep = tut && !tut.startsWith('<button') ? (tut[0] === '①' ? 1 : tut[0] === '②' ? 2 : 3) : 0;
@@ -1909,7 +1909,7 @@ $('#room').addEventListener('click', e => {
 $('#quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q === 'endres') { openSheet('end'); return; } if (b.dataset.q === 'again') { toHost({t:'again'}); return; } if (b.dataset.q === 'home') { goHome(G.isHost ? '部屋を閉じてホームにもどる？' : ''); return; } if (b.dataset.q === 'rec') { buyRec(); return; } if (b.dataset.q === 'pref') { const s = me(); if (s && s.price !== refPrice(s.cur)) toHost({t:'act', a:'pref'}); return; } if (b.dataset.q === 'readynow') { toHost({t:'ready'}); return; } if (b.dataset.q === 'ready') { const s = me(); if (s && recStock(s, G.st).need > 0) quickReady(); else toHost({t:'ready'}); return; } const m = {pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, rush:{a:'rush'}}[b.dataset.q]; if (m) { G.tutPrice = true; toHost(Object.assign({t:'act'}, m)); } });
 $('#dayl').addEventListener('click', () => { const st = G.st; if (st) toast(`${DAYS}日勝負：いちばんもうけた店が優勝。${st.day ? `いま${st.day}日目、あと${DAYS - st.day}日` : 'もうすぐ1日目'}`); });
 $('#hudRow2').addEventListener('click', e => { if (e.target.closest('#evline')) { const st = G.st, ev = st && (st.ph === 'day' ? st.ev : st.nev); if (ev) toast(`${ev.name}：${ev.text}${trendNow(st) ? `　流行は「${trendNow(st)}」：そのメニューにお客が寄る` : ''}${shunNow(st) ? `　旬は「${ING_N[shunNow(st)]}」：使うメニューは原価−25%・おいしさ+1` : ''}`); return; } toast('人気：高いほどお客が来る。おいしくて安いと上がって、品切れや行列で帰らせると下がる'); });
-$('#tabs').addEventListener('click', e => { const t = e.target.closest('.tb'); if (!t) return; if (G.locked && G.locked(t.dataset.t)) return toast('もう少し日がたつと使えるぜー！'); curTab = t.dataset.t; renderGame(); });
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('.tb'); if (!t) return; if (G.locked && G.locked(t.dataset.t)) return toast('もう少し日がたつと使えるぜー！'); if (G.tutStep && G.tutStep < 3 && t.dataset.t !== 'shop') return toast('まず右下のオレンジのボタンを押してね。開店したらほかのタブも使える'); curTab = t.dataset.t; renderGame(); });
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-a],[data-k]'); if (!b) return;
   if (navigator.vibrate) navigator.vibrate(8);
