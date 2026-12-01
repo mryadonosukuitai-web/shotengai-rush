@@ -238,7 +238,7 @@ function openTownWith(T, from, o) {
 }
 function closeTown() { if (!TV) return; if (!TV.ro) { TV.T.last = Date.now(); saveTown(TV.T); } const f = TV.from; TV = null; show(f); townLobbyNote(); }
 function townResize() {
-  const c = $('#tcv'); if (!c || !TV) return; const w = c.parentElement.clientWidth || 360, h = Math.round(w * 0.9), dpr = Math.min(2, devicePixelRatio || 1);
+  const c = $('#tcv'); if (!c || !TV) return; const w = c.parentElement.clientWidth || 360, h = Math.round(Math.min(w * 0.9, innerHeight * 0.28)), dpr = Math.min(2, devicePixelRatio || 1);
   c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px'; TV.w = w; TV.h = h; TV.dpr = dpr;
   TV.tw = w / TN; TV.th = TV.tw / 2;
 }
