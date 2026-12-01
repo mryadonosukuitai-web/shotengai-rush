@@ -1219,6 +1219,7 @@ function restoreHost(data) {
 addEventListener('pagehide', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame(); });
 function startHost(fixedCode, resume, tries = 0, ep = 0, takeover = false) {
+  guardBack();
   const code = fixedCode || makeCode();
   lmsg(resume ? '試合を復活させてる…（友だちは自動でもどってくる）' : '部屋をつくってる…');
   const peer = new Peer(hostId(code, ep), {debug:1});
@@ -1248,6 +1249,8 @@ function startHost(fixedCode, resume, tries = 0, ep = 0, takeover = false) {
     else if (!G.started) { lmsg('つながらなかった：' + e.type); $('#bHost').disabled = false; }
   });
 }
+// スマホの「戻る」で試合から抜けないように、履歴を1つ足しておく
+function guardBack() { if (G.backGuard) return; G.backGuard = true; try { history.pushState({g:1}, '', location.href); } catch (e) {} }
 function stopStepper() { if (!G.stepper) return; if (G.stepper.terminate) G.stepper.terminate(); else clearInterval(G.stepper); G.stepper = null; }
 // ホストが3秒ごとに、試合の全部を友だちに配る（ホストが落ちたら、これを使って引き継ぐ）
 function shareFull() {
@@ -1334,7 +1337,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'growup': { const g = GROW[m.lv] || GROW[1]; celebrate('ランクアップ！', '', `「${g[0]}」になった！ 店の壁に「${g[2]}」が飾られて、街のマップの店も変わったぜー`); break; }
     case 'full': G.full = m; G.epoch = m.ep || 0; break;
-    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; show('sWait'); break;
+    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; show('sWait'); if (!G.isHost) try { localStorage.setItem('shotengai_guest', JSON.stringify({code:G.code, at:Date.now()})); } catch (e) {} guardBack(); break;
     case 'deny': lmsg(m.text); $('#bJoin').disabled = false; break;
     case 's': onState(m); break;
     case 'news': addNews(m.text); break;
@@ -1555,6 +1558,7 @@ let curTab = 'shop';
 function renderGame() {
   const st = G.st, s = me(); if (!s) return;
   if (st.ph !== 'end' && G.cuteImg) G.cuteImg = null;
+  if (st.ph === 'end' && !G.isHost && !G.guestCleared) { G.guestCleared = true; try { localStorage.removeItem('shotengai_guest'); } catch (e) {} }
   setHTML($('#dayl'), st.ph === 'end' ? 'おしまい' : st.day === 0 ? `準備・全${DAYS}日` : `${st.day}/${DAYS}日`); $('#dayl').classList.toggle('hot', (st.ph !== 'end' && st.day > 0 && DAYS - st.day <= 1) || (st.ph === 'day' && st.tl <= 10)); $('#tleft').style.color = st.ph === 'day' && st.tl <= 10 ? '#e05a4f' : ''; if (st.ph === 'day' && st.tl <= 10 && G.last10 !== st.day) { G.last10 = st.day; SND.play('alarm'); toast('ラスト10秒！ お客が押し寄せる'); }
   $('#timebar i').style.width = (st.tmax ? st.tl / st.tmax * 100 : 0) + '%';
   setHTML($('#tleft'), st.ph !== 'day' && st.reading ? (st.day === 0 ? 'ルールを読んでる' : '決算を読んでる') : st.ph !== 'day' && st.novWait ? '時間ストップ中' : `${st.ph === 'day' ? '営業' : '準備'}${st.tl}秒`);
@@ -3001,6 +3005,10 @@ function frame(ts) {
     $('#iName2').addEventListener('input', () => { $('#iName').value = $('#iName2').value; });
     $('#bJoin2').onclick = () => { $('#iName').value = $('#iName2').value; $('#bJoin').click(); };
     const mine = $('#bHost').closest('.win'); if (mine) mine.querySelector('.ttl').textContent = 'あなたのお店（おまかせでもOK）'; }
+  // とちゅうで画面が戻ってしまった参加者は、自動で試合にもどす
+  { let gs = null; try { gs = JSON.parse(localStorage.getItem('shotengai_guest')); } catch (e) {}
+    const code = room ? room.toUpperCase().slice(0, 4) : '';
+    if (gs && Date.now() - gs.at < 90 * 60000 && (!code || code === gs.code) && !loadGame()) { $('#iCode').value = gs.code; lmsg('試合にもどってる…'); setTimeout(() => { if (!G.started) $('#bJoin').click(); }, 300); } }
   const ready = () => {
     G.name = $('#iName').value.trim().slice(0, 8);
     G.shop = $('#iShop').value.trim().slice(0, 10) || (G.name ? autoShop(G.genre, G.name) : '');
@@ -3036,7 +3044,8 @@ function frame(ts) {
     if (navigator.share) { try { await navigator.share({title:'商店街ラッシュ', text, url}); return; } catch (e) {} }
     try { await navigator.clipboard.writeText(text + '\n' + url); toast('招待リンクをコピーしたぜー！LINEに貼るべー！'); } catch (e) { toast(url); }
   };
-  addEventListener('beforeunload', () => { if (!G.isHost && G.hostConn && G.hostConn.open) G.hostConn.send({t:'leave'}); });
+  addEventListener('beforeunload', e => { if (G.st && G.st.ph !== 'lobby' && G.st.ph !== 'end') { e.preventDefault(); e.returnValue = ''; return; } if (!G.isHost && G.hostConn && G.hostConn.open) G.hostConn.send({t:'leave'}); });
+  addEventListener('popstate', () => { if (G.started) { history.pushState({g:1}, '', location.href); toast('試合中は戻れないよ'); } });
   resize();
   requestAnimationFrame(frame);
 })();
