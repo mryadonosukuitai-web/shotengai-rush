@@ -617,6 +617,7 @@ class Host {
     this.proj = {i:this.street.built.length, pool:0, by:{}, cost:0}; this.inv = {f:null, pool:0, by:{}};
     for (const s of this.shops) this.initShop(s);
     this.proj.cost = this.projCost(this.proj.i);
+    this.curse = null; this.curseDraw = null; this.curseBack = 0; this.curseMatch = Math.random() < 0.4; this.curseStart = 3 + Math.floor(Math.random() * 3);
     this.jvs = []; this.day = 0; this.phase = 'report'; this.t = PREP_SEC; this.nev = EVENTS[0]; this.ready = new Set(); this.ntrend = null; this.nshun = null; this.gourmetDone = false; this.markUnread();
     this.mods = MODS.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(m => m.id); this.nmkt = newMarket(); for (const s of this.shops) { if (s.bot) s.persona = pick(PERSONAS)[0]; s.fickle = this.mods.includes('fickle'); }
     this.fest = {pool:0, target:6000 * Math.max(2, this.shops.length), ready:false, active:false};
@@ -671,7 +672,7 @@ class Host {
       if (this.town && !this.town.boost && this.t > 20) { const tot = this.shops.reduce((a, x) => a + (x.bankrupt ? 0 : x.d.rev), 0); if (tot >= this.town.target * 0.8) { this.town.boost = true; this.town.target = Math.round(this.town.target * 1.15 / 1000) * 1000; this.say(`${this.town.name}がブッチギレた！ 目標が${yen(this.town.target)}に上がった。追いこむべー！`); bcast({t:'poke', icon:'', k:'duel', from:this.town.name, fromId:-1, text:`${this.town.name}が本気を出した！ 目標${yen(this.town.target)}`}); } }
       if (this.town && this.t < DAY_SEC - 8) for (const b of this.shops) if (b.bot && !b.bankrupt && b.cheerDay !== this.day && Math.random() < dt / 15) { const lv = this.shops.filter(x => !x.bankrupt && x.id !== b.id).sort((a, c) => a.d.rev - c.d.rev)[0]; if (lv) this.act(b, {a:'cheer', to:lv.id}); }
       if (this.day >= 3) for (const s of this.shops) { if (s.bot || s.nov || s.bankrupt || s.choiceDay === this.day) continue; if (this.t < DAY_SEC - 12 && Math.random() < dt / 20) { s.choiceDay = this.day; const k = pick(['group', 'sale', 'regular']); const Q = {group:['団体客12人から予約！ 受ける？', '受ける', 'ことわる'], sale:[`業者の特売：仕込み30個が4割引（${yen(Math.round(this.unitCost(s) * 18))}）。買う？`, '買う', '見送る'], regular:['常連さんが「もうちょっと安くならない？」。値段を1割下げる？', '下げる', 'ことわる']}[k]; s.choice = {k}; send(s.conn, {t:'choice', k, q:Q[0], a:Q[1], b:Q[2]}); } }
-      this.aucTick(dt); this.raidTick(dt); this.curseLive();
+      this.aucTick(dt); this.raidTick(dt);
       { const sp = this.day === DAYS && this.t <= 20; if (sp && !this.spurt) { this.say('ラストスパート！！ ここからはHOT LIMIT、最後の20秒は売上2倍！ よしやるか！！ ここからまくれ〜〜！！'); this.addEv('最終日のラストスパート（売上2倍）'); } this.spurt = sp; }
       this.t -= dt;
       if (this.t <= 0) this.endDay();
@@ -1012,31 +1013,38 @@ class Host {
   }
   raidTap(s) { const R = this.raid; if (!R || s.bankrupt) return; R.taps[s.id] = Math.min((R.taps[s.id] || 0) + 1, 200); }
   // ===== さむがり様（お金持ちに取りつく神様）と夜の運だめし =====
+  // 毎晩（3日目の夜〜）くじを1枚引いて、書いてある店に取りつく。1位ほど枚数が多い。「だれにもつかない」「消える」もある
   curseNight() {
     const live = this.shops.filter(x => !x.bankrupt).sort((a, b) => score(b) - score(a)); if (live.length < 2) return;
     const C = this.curse;
-    if (!C) { if (this.day >= 3 && this.day < DAYS) { this.curse = {on:live[0].id, lv:1, at:Date.now()}; this.say(`さむがり様が商店街にやってきた！ いちばんお金持ちの${live[0].shop}に取りついたぞ…！ ふところが寒くなるしかないな！`); this.addEv(`さむがり様が${live[0].shop}に取りついた`); this.toast(live[0], 'さむがり様に取りつかれた！ 毎晩売上の一部を持っていかれる。だれかに1位を抜かれると、その店に移る'); } return; }
-    const o = this.shops.find(x => x.id === C.on); if (!o || o.bankrupt) { this.curse = null; return; }
-    const take = Math.round((o.d.rev || 0) * 0.12 * C.lv / 100) * 100; o.cash -= take; o.d.curse = take;
-    let extra = '';
-    if (C.lv >= 2 && Math.random() < 0.5) { const lost = Math.floor(o.stock / 2); o.stock -= lost; o.stockVal = o.stock ? o.stockVal * (o.stock / (o.stock + lost)) : 0; extra = `さらに作りおきを${lost}個つまみ食い！`; }
-    if (C.lv >= 3 && Math.random() < 0.4) { const t = Math.min(o.cash, 15000); if (t > 0) { o.cash -= t; extra += `${yen(t)}を川に投げた！`; } }
-    this.say(`さむがり様が${o.shop}から${yen(take)}持っていった…${extra} ${C.lv >= 3 ? '大さむがり様に育ってるぞ！' : ''}`);
-    C.lv = Math.min(3, C.lv + 1);
-    if (live[0].id !== o.id) this.moveCurse(live[0], '夜のうちに1位が入れかわってた！');
-  }
-  // 営業中、1位が入れかわった瞬間に新しい1位へ移る（8秒は移らない）
-  curseLive() {
-    const C = this.curse; if (!C || this.phase !== 'day') return;
-    if (Date.now() - (C.at || 0) < 8000) return;
-    let top = null; for (const x of this.shops) if (!x.bankrupt && (!top || score(x) > score(top))) top = x;
-    if (top && top.id !== C.on) this.moveCurse(top, `${top.shop}が1位を奪った！ …と思った次の瞬間、さむがり様もついてきた！`);
-  }
-  moveCurse(t, msg) {
-    const C = this.curse, o = this.shops.find(x => x.id === C.on);
-    C.on = t.id; C.at = Date.now(); this.say(msg); this.addEv(`さむがり様が${o ? o.shop : ''}→${t.shop}`);
-    if (o) this.toast(o, 'さむがり様が離れていった！ 1位を抜かれたおかげ');
-    this.toast(t, `さむがり様に取りつかれた！（${C.lv >= 3 ? '大さむがり様' : 'Lv' + C.lv}） 1位を抜き返されるまで離れない`);
+    // ① ゆうべ取りついた店から、今日の分を持っていく
+    if (C && C.on) {
+      const o = this.shops.find(x => x.id === C.on);
+      if (o && !o.bankrupt) {
+        const take = Math.round((o.d.rev || 0) * 0.12 * C.lv / 100) * 100; o.cash -= take; o.d.curse = take;
+        let extra = '';
+        if (C.lv >= 2 && Math.random() < 0.5) { const lost = Math.floor(o.stock / 2); o.stock -= lost; o.stockVal = o.stock ? o.stockVal * (o.stock / (o.stock + lost)) : 0; extra = `さらに作りおきを${lost}個つまみ食い！`; }
+        if (C.lv >= 3 && Math.random() < 0.4) { const t = Math.min(o.cash, 15000); if (t > 0) { o.cash -= t; extra += `${yen(t)}を川に投げた！`; } }
+        this.say(`さむがり様が${o.shop}から${yen(take)}持っていった…${extra}`);
+      }
+    }
+    // ② あしたの分のくじ
+    this.curseDraw = null;
+    if (!this.curseMatch || this.day >= DAYS || this.day < Math.min(this.curseStart, DAYS - 2)) return;
+    if (this.curseBack) return;
+    const first = !C; if (first) { this.say('出たーーー！！ さむがり様が商店街にやってきた！！ 今夜からくじで、取りつくお店が決まるぞ…！'); this.addEv('さむがり様が商店街にあらわれた'); }
+    const deck = [];
+    live.forEach(x => deck.push(x.id));
+    for (let k = 0; k < 2; k++) deck.push('none'); deck.push('vanish');
+    const odds = [...live.map(x => [x.shop, x.id]), ['だれにもつかない', 'none'], ['さむがり様が成仏', 'vanish']].map(([nm, id]) => [nm, Math.round(deck.filter(d => d === id).length / deck.length * 100)]);
+    const r = deck[Math.floor(Math.random() * deck.length)], prev = C && C.on;
+    if (r === 'none') { this.curse = {on:null, lv:1}; this.curseDraw = {day:this.day, res:'none', odds}; this.say('さむがり様くじ…「だれにもつかない」！ さむがり様は今夜、入口前のベンチで光合成してる'); return; }
+    if (r === 'vanish') { this.curse = {on:null, lv:1}; this.curseBack = 1; this.curseDraw = {day:this.day, res:'vanish', odds}; this.say('さむがり様くじ…「消える」！！ さむがり様は成仏した！ この試合はもう出てこない！ おーいえー！！'); return; }
+    const t = this.shops.find(x => x.id === r), lv = prev === r ? Math.min(3, ((C && C.lv) || 1) + 1) : 1;
+    this.curse = {on:r, lv}; this.curseDraw = {day:this.day, res:'shop', id:r, lv, odds};
+    this.say(`さむがり様くじ…「${t.shop}」！！ ${lv >= 3 ? '大さむがり様に育ってしまった！' : lv === 2 ? '2晩つづけて取りついた。ちょっと育った…' : 'あした1日、取りつくぞ…！'}`);
+    this.addEv(`さむがり様くじで${t.shop}に取りついた`);
+    this.toast(t, `さむがり様に取りつかれた！（${lv >= 3 ? '大' : 'Lv' + lv}） あしたの売上の${12 * lv}%を夜に持っていかれる`);
   }
   bet(s, side, amt) {
     if ((this.phase !== 'report' && !s.bot) || s.bankrupt) return; if (s.betDay === this.day + 1) return this.toast(s, '運だめしは一晩1回まで！');
@@ -1274,7 +1282,7 @@ class Host {
       street:{season:this.street.season + (this.street.done && this.phase !== 'end' ? 1 : 0), built:this.street.built, fac:this.street.fac, saved:this.street.rev > 0 || this.street.built.length > 0}, live:this.live, team:this.teamResult || null,
       ev:this.ev, nev:this.nev, trend:this.trend, shun:this.shun, ntrend:this.ntrend, nshun:this.nshun, fest:this.fest, rank:this.rank, totalRev:Math.round(this.totalRev), zukan:[...this.zukan],
       spurt:!!this.spurt,
-      curse:this.curse ? {on:this.curse.on, lv:this.curse.lv} : null,
+      curse:this.curse ? {on:this.curse.on, lv:this.curse.lv} : null, curseDraw:this.curseDraw || null,
       raid:this.raid ? {left:Math.max(0, Math.ceil(this.raid.left)), taps:this.raid.taps} : null,
       auc:this.auc ? {k:this.auc.k, price:this.auc.price, lead:this.auc.lead, left:Math.max(0, Math.ceil(this.auc.left))} : null,
       jvs:(this.jvs || []).map(j => ({id:j.id, shop:j.shop, genre:j.genre, cur:j.cur, price:j.price, stock:j.stock, queue:j.queue, lot:j.lot, owners:j.owners, cash:Math.round(j.cash), rev:Math.round(j.d.rev), sold:j.d.sold, hist:j.hist.slice(-3), grow:j.grow || 0, unit:this.unitCost(j), color:j.color, joint:true, collab:!!j.collab, addDay:j.addDay || {}})),
@@ -2005,7 +2013,20 @@ function narrate(head, day) {
   let h = 0; for (const c of (head || '') + day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const tops = ['ギリギリchopの攻防！？w', '強風を全身で浴びて登場！？w', '商店街に激震！？w', '本当に実在した！？w', '衝撃の展開！？w', 'おいwやりすぎw', '世界の謎シリーズ！ そこに一体何がある！？', 'あの大物もびっくり！？w', 'と思った次の瞬間、、なんと'];
   const ends = [`皆さんも${t}には充分気をつけてくださいね。`, `どの商店街にも、ミスター${t}は居るようですね。`, '分かった人はぜひコメント欄で教えてほしい', '言ってることは間違ってないが、やってるとこを間違えたみたいだ', `${t}は良いが、${t}落としには気をつけたいものですね。`, 'ただし、ブッチギレすぎ注意です。', '今日もultra soulな一日でしたね。', 'ただし、強風の浴びすぎには注意です。'];
-  return {top:tops[h % tops.length], end:ends[(h >> 4) % ends.length]};
+  return {top:tops[h % tops.length], end:ends[(h >>> 4) % ends.length]};
+}
+// さむがり様くじ（決算の画面）
+function curseHTML(s, st) {
+  const D = st.curseDraw; if (!D || st.ph !== 'report') return '';
+  const t = D.res === 'shop' ? st.shops.find(x => x.id === D.id) : null, mine = t && t.id === s.id;
+  const big = D.res === 'none' ? 'だれにもつかない' : D.res === 'vanish' ? 'さむがり様が成仏！' : `${esc(t ? t.shop : '')}${D.lv >= 3 ? '（大さむがり様）' : D.lv === 2 ? '（2晩目）' : ''}`;
+  const anim = G.cdShown !== st.day; G.cdShown = st.day;
+  return `<div class="win" style="margin:0 0 10px"><div class="ttl">さむがり様くじ<span>あしたの取りつき先</span></div><div class="bd">
+    <div class="cdcard${anim ? ' flip' : ''}${mine ? ' mine' : ''}">${big}</div>
+    ${mine ? `<div class="note" style="text-align:center"><b>あなたに取りついた…</b> あしたの売上の${12 * D.lv}%を夜に持っていかれる</div>` : ''}
+    <div class="cdodds">${(D.odds || []).map(([nm, p]) => `<span>${esc(nm)} ${p}%</span>`).join('')}</div>
+    <div class="note">毎晩1枚だけ引く。どの店も1枚ずつで、お金持ちも貧乏も同じ確率。同じ店に続くと育つ</div>
+  </div></div>`;
 }
 // 夜の運だめし
 function betHTML(s, st) {
@@ -2134,7 +2155,7 @@ function panelHTML(tab, s, st) {
       const lastDay = st.day === DAYS || (st.ph === 'report' && st.day === DAYS - 1);
       // 全員を1画面に：1人＝名前の行＋ボタン1列（ちょっかい5つ＋のぞく）
       return `<div class="frtop"><span>ちょっかい・おたすけ <b>あと${left}回</b>（1日3回）</span><button class="frq" onclick="G.frHelp=!G.frHelp;renderGame()">${G.frHelp ? 'とじる' : '？せつめい'}</button></div>${lastDay ? '<div class="frlast">最終日は包囲網：1位の店へのちょっかいが半額</div>' : ''}` +
-        (teamLine(st, s) ? `<div class="frteam">${teamLine(st, s)}</div>` : '') + (st.curse && st.curse.on === s.id ? `<div class="frteam" style="background:#dfe6f2">さむがり様が取りついてる！ 毎晩、その日の売上の${12 * st.curse.lv}%を持っていく（夜ごとに育つ）。だれかに1位を抜かれると、その店に移る</div>` : '') + (G.frHelp ? `<div class="frhelp">${Object.values(TEASES).map(T => `<div><b>${T.name}</b> ${T.cost ? yen(T.cost) : '無料'}：${esc(T.text)}</div>`).join('')}<div><b>のぞく</b>：相手のお店の中を見る</div></div>` : '') +
+        (teamLine(st, s) ? `<div class="frteam">${teamLine(st, s)}</div>` : '') + (st.curse && st.curse.on === s.id ? `<div class="frteam" style="background:#dfe6f2">さむがり様が取りついてる！ 今夜、きょうの売上の${12 * st.curse.lv}%を持っていく。次はどこに行くかは夜のくじしだい（どの店も同じ確率）</div>` : '') + (G.frHelp ? `<div class="frhelp">${Object.values(TEASES).map(T => `<div><b>${T.name}</b> ${T.cost ? yen(T.cost) : '無料'}：${esc(T.text)}</div>`).join('')}<div><b>のぞく</b>：相手のお店の中を見る</div></div>` : '') +
         others.map(x => `<div class="frrow"><div class="frhd"><span class="chip" style="background:${x.color}"></span>${sideTag(st, s, x)}${st.curse && st.curse.on === x.id ? `<span class="sidetag" style="background:#5a6b8a">さむがり様${st.curse.lv >= 3 ? '（大）' : ''}</span>` : ''}<b class="ell">${esc(x.shop)}</b><span class="frinfo">${rankOfId(x.id)}位・${yen(x.price)}・今日${x.d.sold}個${x.stock === 0 ? '・<span class="neg">品切れ</span>' : ''}${x.queue >= 5 ? '・行列' + x.queue : ''}</span><button class="frlike" data-a="like" data-to="${x.id}" ${(x.likedToday || []).includes(String(s.id)) ? 'disabled' : ''}>いいね${x.likes || 0}</button></div>
           <div class="frbtns">${Object.entries(TEASES).map(([k, T]) => `<button class="${T.bad ? 'bad' : ''}" data-a="tease" data-k2="${k}" data-to="${x.id}" ${left <= 0 || x.bankrupt || (T.bad && sameSide(st, s, x)) ? 'disabled' : ''}>${T.name}<small>${T.cost ? yen(teaseCost(T, s, st.shops, x, st.day === DAYS)) : '無料'}</small></button>`).join('')}<button data-a="peek" data-to="${x.id}">のぞく<small>お店</small></button></div></div>`).join('');
     }
@@ -2306,6 +2327,7 @@ function renderSheet() {
     if (st.day === DAYS - 1) { const lead = [...st.shops].sort((a, b) => score(b) - score(a))[0]; if (lead) html += W('あしたは最終日・大勝負デー', `<div class="note">お客1.5倍・グランプリ賞金3倍。<br><b>包囲網</b>：1位の${esc(lead.shop)}へのちょっかいは半額。${lead.id === s.id ? '<b>あなたが狙われる番！</b>' : `逆転まであと <b>${yen(score(lead) - score(s))}</b>`}</div>`); }
     if (st.day >= 1 && expSeasons() >= 1) html += `<div style="padding:0 10px"><button class="pbtn sub" onclick="snapShop()">お店の写真・アルバム（${(G.album || []).length}枚）</button></div>`;
     if (st.day < DAYS && s.hist.length) { const h = s.hist[s.hist.length - 1], fin = st.day + 1 === DAYS, cust = Math.round((h.cust || 0) * (fin ? 1.5 : 1) * ((st.nev && st.nev.lam) || 1)), cap = Math.round(((fin ? 1.3 : 1) * (0.7 + 0.1 * (s.reno - 1) + s.staff.reduce((a, c) => a + 0.12 + 0.05 * c.spd, 0))) * 60 + (fin ? 15 : 7) * 3), lost = Math.max(0, cust - cap), mg = Math.max(0, s.price - s.unit);
+      html += curseHTML(s, st);
       html += perkHTML(s, st);
       html += betHTML(s, st);
       html += W('あしたの作戦', `<div>予想のお客 <b>約${cust}人</b>${fin ? '（大勝負デーで1.5倍）' : ''}${st.nev && st.nev.lam && st.nev.lam !== 1 ? `（${esc(st.nev.name)}で${st.nev.lam > 1 ? '+' : ''}${Math.round((st.nev.lam - 1) * 100)}%）` : ''}${expSeasons() < 1 ? '' : `・いまの人手でさばけるのは約${cap}人`}</div>${lost > 0 ? `<div class="neg">このままだと約${lost}人が帰りそう（約−${yen(lost * mg)}）</div><div class="note" style="margin-top:2px">バイト1人なら約21人さばける（¥3,000）・スタッフを雇うと約18人（日給${yen(s.cands && s.cands[0] ? s.cands[0].wage : 2500)}）・まとめ会計は押すたび3人${fin ? '（あしたはゲージ2倍速）' : ''}</div>` : '<div class="pos">いまの人手でさばけそう</div>'}<div class="note">仕込みのおすすめ：約${Math.round(Math.min(cust, cap + 10) * 1.05)}個（いま${s.stock}個）</div>`); }
