@@ -176,6 +176,12 @@ const GENRES = [
   {id:'photo', name:'写真館', icon:'', look:'b_photo', start:'start_photo', sp:['photo_film', 'photo_album'], spill:true, text:'お客が集まりやすい。撮影帰りのお客が近所の店にも流れる'},
 ];
 const GP = id => GENRES.find(g => g.id === id) || {};
+// そのジャンルで使えるレシピか（ほかのジャンル専用のメニューは持ち越さない）
+function recipeFits(k, g) {
+  if (URA[g] === k) return true; const sp = GP(g).sp;
+  if (sp) return sp.includes(k);
+  return !GENRES.some(x => (x.sp || []).includes(k)) && !Object.values(URA).includes(k);
+}
 // 大口注文の分担に使う「系統」
 const CATS = {パン:['start_bread', 'wheat+egg', 'wheat+milk', 'wheat+meat', 'wheat+cheese'], スイーツ:['wheat+fruit', 'start_cafe', 'start_wagashi', 'egg+milk', 'milk+fruit', 'milk+cheese', 'fruit+rice', 'start_taiyaki', 'tai_custard', 'tai_matcha', 'tai_ura', 'wheat+egg+fruit', 'egg+milk+fruit', 'milk+fruit+rice', 'milk+fruit+cheese']};
 function catOf(k) { for (const c in CATS) if (CATS[c].includes(k)) return c; if (/^(start_(onsen|sauna|dagashi|record|salon|furugi|photo)|onsen_|sauna_(oropo|loyly|ura)|dag_|rec_|salon_|furu_|photo_)/.test(k)) return 'お楽しみ'; return '食事'; }
@@ -229,11 +235,11 @@ class Host {
   }
   initShop(s) {
     const G0 = GENRES.find(g => g.id === s.genre) || GENRES[0];
-    Object.assign(s, {duel:null, duelWin:0, duelBy:[], runs:0, cheer:0, cheerTotal:0, temp:0, choiceDay:0, choice:null, cash:START_CASH, debt:0, price:250, rep:0.5, stock:0, stockVal:0, staff:[], reno:1, ad:0, queue:0, servP:0,
+    Object.assign(s, {duel:null, duelWin:0, duelBy:[], runs:0, cheer:0, cheerTotal:0, temp:0, choiceDay:0, choice:null, cash:START_CASH, debt:0, spon:0, price:250, rep:0.5, stock:0, stockVal:0, staff:[], reno:1, ad:0, queue:0, servP:0,
       decor:[], decorPos:{}, combos:[], likes:0, likedBy:{}, menus:[G0.start], cur:G0.start, dev:null, hist:[], tips:[], festPaid:0, projPaid:0, jvIn:0, adTotal:0, revTotal:0, found:0, bankrupt:false, cands:genCands(), d:emptyDay()});
     const P = s.profile;
     if (P) {
-      s.menus = [G0.start].concat((P.menus || []).filter(k => RECIPES[k] && !k.startsWith('start'))).slice(0, 18);
+      s.menus = [G0.start].concat((P.menus || []).filter(k => RECIPES[k] && !k.startsWith('start') && recipeFits(k, s.genre))).slice(0, 18);
       s.reno = clamp(P.reno | 0 || 1, 1, 3);
       s.decor = (P.decor || []).filter(id => DECOR.some(x => x.id === id)).slice(0, DECOR_SLOTS.length + 1);
       s.combos = COMBOS.filter(c => s.decor.includes(c.a) && s.decor.includes(c.b)).map(c => c.id);
@@ -242,7 +248,7 @@ class Host {
   }
   newShop(o) {
     const s = {id:this.nextId++, key:o.key, conn:o.conn, name:o.name, shop:o.shop, color:o.color, genre:GENRES.some(g => g.id === o.genre) && !this.shops.some(x => x.genre === o.genre) ? o.genre : (GENRES.find(g => !this.shops.some(x => x.genre === g.id)) || GENRES[0]).id, avatar:AVATARS.includes(o.avatar) ? o.avatar : AVATARS[(this.nextId * 5) % AVATARS.length], bot:!!o.bot, online:true, profile:o.profile || null, titles:(o.profile && o.profile.titles || []).slice(0, 20)};
-    this.initShop(s); s.nov = !s.bot && !((s.profile || {}).seasons >= 1); if (this.mode === 'team') s.team = this.shops.length % 2; this.shops.push(s); return s;
+    this.initShop(s); s.nov = !s.bot && !((s.profile || {}).seasons >= 2); s.autoName = !!o.auto; if (this.mode === 'team') s.team = this.shops.length % 2; this.shops.push(s); return s;
   }
   byConn(id) { return this.shops.find(s => s.conn === id); }
   harvestMvp() {
@@ -263,7 +269,7 @@ class Host {
         if (this.phase !== 'lobby') { send(from, {t:'deny', text:'試合中だよ。終わるまで待ってね'}); return; }
         if (this.shops.length >= MAX_SHOPS) { send(from, {t:'deny', text:'満員（5店）だよ'}); return; }
         const color = COLORS.includes(m.color) && !this.shops.some(x => x.color === m.color) ? m.color : COLORS.find(c => !this.shops.some(x => x.color === c));
-        const ns = this.newShop({key, conn:from, avatar:m.avatar, genre:m.genre, profile:(m.profile && typeof m.profile === 'object') ? m.profile : null, name:String(m.name || 'ななし').slice(0, 8), shop:String(m.shop || 'ななし商店').slice(0, 10), color});
+        const ns = this.newShop({key, conn:from, avatar:m.avatar, genre:m.genre, profile:(m.profile && typeof m.profile === 'object') ? m.profile : null, auto:!!m.auto, name:String(m.name || 'ななし').slice(0, 8), shop:String(m.shop || 'ななし商店').slice(0, 10), color});
         welcome(from, ns.id);
         if (m.genre && ns.genre !== m.genre) send(from, {t:'toast', text:`${(GENRES.find(g => g.id === m.genre) || {}).name}はもう選ばれていたので、${(GENRES.find(g => g.id === ns.genre) || {}).name}にした。待合室で変えられる`});
         this.say(`${ns.shop}（${ns.name}）が参戦するぜー！`);
@@ -286,7 +292,7 @@ class Host {
       case 'setgenre': {
         const s0 = this.shops.find(x => x.conn === from); const G0 = GENRES.find(g => g.id === m.g); if (!s0 || !G0 || this.phase !== 'lobby') return;
         if (this.shops.some(x => x !== s0 && x.genre === m.g)) return send(from, {t:'toast', text:`${G0.name}はほかの人が選んでる`});
-        s0.genre = m.g; s0.menus = [G0.start].concat((s0.menus || []).filter(k => !k.startsWith('start'))); s0.cur = G0.start; s0.price = menu(G0.start).ref; this.say(`${s0.name}のお店が${G0.name}になったぜー！`); return;
+        s0.genre = m.g; if (s0.autoName) s0.shop = autoShop(m.g, s0.name); s0.menus = [G0.start].concat((s0.profile && s0.profile.menus || s0.menus || []).filter(k => RECIPES[k] && !k.startsWith('start') && recipeFits(k, m.g))); s0.cur = G0.start; s0.price = menu(G0.start).ref; this.say(`${s0.name}のお店が${G0.name}になったぜー！`); return;
       }
       case 'setmode': if (from === G.myConn && this.phase === 'lobby' && MODES[m.m]) { this.mode = m.m; if (m.m === 'team') this.shops.forEach((x, i) => x.team = i % 2); if (m.m === 'boss' && !this.shops.some(x => x.id === this.bossId)) this.bossId = (this.shops[0] || {}).id; this.say(`遊び方：${MODES[m.m][0]}`); } return;
       case 'setteam': if (from === G.myConn && this.phase === 'lobby') { const x = this.shops.find(y => y.id === m.id); if (x) { if (this.mode === 'boss') { this.bossId = x.id; this.say(`${x.shop}がボス（駅前の大型チェーン）になった！`); } else x.team = 1 - (x.team || 0); } } return;
@@ -381,7 +387,7 @@ class Host {
         const P = PROJECTS[this.proj.i];
         if (!P) return this.toast(s, 'もう全部建った！おーいえー！！');
         if (s.cash < INVEST) return this.toast(s, 'お金が足りん！財布が仮眠してる');
-        s.cash -= INVEST; s.projPaid += INVEST; d.proj += INVEST;
+        s.cash -= INVEST; s.projPaid += INVEST; d.proj += INVEST; s.spon = (s.spon || 0) + 1;
         this.proj.pool += INVEST; this.proj.by[s.id] = (this.proj.by[s.id] || 0) + INVEST;
         if (this.proj.pool >= this.proj.cost) this.buildDone(P);
         return;
@@ -393,7 +399,7 @@ class Host {
         if (this.inv.f && this.inv.f !== F.id) return this.toast(s, `いまは${FACILITIES.find(x => x.id === this.inv.f).name}を呼んでる途中`);
         if (s.cash < INVEST) return this.toast(s, 'お金が足りん！財布が仮眠してる');
         if (!this.inv.f) { this.inv.f = F.id; this.say(`${s.shop} が「${F.icon}${F.name}を呼ぶべー！」と言い出した！`); }
-        s.cash -= INVEST; s.projPaid += INVEST; d.proj += INVEST;
+        s.cash -= INVEST; s.projPaid += INVEST; d.proj += INVEST; s.spon = (s.spon || 0) + 1;
         this.inv.pool += INVEST; this.inv.by[s.id] = (this.inv.by[s.id] || 0) + INVEST;
         if (this.inv.pool >= this.facCost(F)) {
           this.street.fac[lots[0]] = F.id; saveStreet(this.street);
@@ -724,7 +730,7 @@ class Host {
       const fxU = (s.fx || []).reduce((a, f) => a + f.u, 0);
       const cute = (s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0);
       const rb = this.rankPos ? (this.rankPos[s.id] === 1 ? -0.15 : this.rankPos[s.id] === live.length ? 0.2 : 0) : 0;
-      const u = (s.bot ? DF(this)[1] : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.33 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + (this.day <= 2 ? 0.07 * Math.min(5, s.townLv || 0) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + (this.trend && catOf(s.cur) === this.trend ? 0.2 : 0) + (modsAll(this).some(m => m.cat && m.cat === catOf(s.cur)) ? 0.25 : 0) + (this.surge && this.surge.id === 'tv' && this.surge.shop === s.id ? 1.6 : 0) + (this.mode === 'boss' && s.id === this.bossId ? 0.55 : 0) + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1)
+      const u = (s.bot ? DF(this)[1] : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.33 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + (this.day <= 2 ? 0.07 * Math.min(5, s.townLv || 0) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + (this.trend && catOf(s.cur) === this.trend ? 0.2 : 0) + (modsAll(this).some(m => m.cat && m.cat === catOf(s.cur)) ? 0.25 : 0) + (this.surge && this.surge.id === 'tv' && this.surge.shop === s.id ? 1.6 : 0) + (this.mode === 'boss' && s.id === this.bossId ? 0.55 : 0) + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1) + 0.06 * Math.min(10, s.spon || 0)
         - 1.8 * sens * (salePrice(s) / mi.ref - 1) - 0.12 * s.queue + (s.saleT > 0 ? 0.5 : 0);
       const e = Math.exp(clamp(u, -8, 8)); opts.push([s, e]); sum += e;
     }
@@ -1062,7 +1068,7 @@ class Host {
       ev:this.ev, nev:this.nev, trend:this.trend, shun:this.shun, ntrend:this.ntrend, nshun:this.nshun, fest:this.fest, rank:this.rank, totalRev:Math.round(this.totalRev), zukan:[...this.zukan],
       jvs:(this.jvs || []).map(j => ({id:j.id, shop:j.shop, genre:j.genre, cur:j.cur, price:j.price, stock:j.stock, queue:j.queue, lot:j.lot, owners:j.owners, cash:Math.round(j.cash), rev:Math.round(j.d.rev), sold:j.d.sold, hist:j.hist.slice(-3), grow:j.grow || 0, unit:this.unitCost(j), color:j.color, joint:true})),
       gp:this.gp, awards:this.awards || null, ready:[...this.ready], news:this.news,
-      shops:this.shops.map(s => ({id:s.id, team:s.team || 0, persona:s.persona || '', fickle:!!s.fickle, shopVal:Math.round(s.shopVal || 0), saleT:s.saleT > 0 ? Math.ceil(s.saleT) : 0, saleDay:s.saleDay || 0, specialDay:s.specialDay || 0, eq:s.eq || 0, mlv:s.mlv || {}, streak:s.streak || 0, lastCur:s.lastCur || '', townLv:s.townLv || 0, helpedBy:s.helpedBy || [], rushG:+(s.rushG || 0).toFixed(2), cheerDay:s.cheerDay || 0, temp:s.temp || 0, runs:s.runs || 0, duel:s.duel || null, duelWin:s.duelWin || 0, name:s.name, shop:s.shop, color:s.color, avatar:s.avatar, genre:s.genre, decorPos:s.decorPos || {}, combos:s.combos || [], likes:s.likes || 0, likedToday:Object.keys(s.likedBy || {}), bot:s.bot, online:s.online, grow:s.grow || 0, best:s.best || 0,
+      shops:this.shops.map(s => ({id:s.id, spon:s.spon || 0, team:s.team || 0, persona:s.persona || '', fickle:!!s.fickle, shopVal:Math.round(s.shopVal || 0), saleT:s.saleT > 0 ? Math.ceil(s.saleT) : 0, saleDay:s.saleDay || 0, specialDay:s.specialDay || 0, eq:s.eq || 0, mlv:s.mlv || {}, streak:s.streak || 0, lastCur:s.lastCur || '', townLv:s.townLv || 0, helpedBy:s.helpedBy || [], rushG:+(s.rushG || 0).toFixed(2), cheerDay:s.cheerDay || 0, temp:s.temp || 0, runs:s.runs || 0, duel:s.duel || null, duelWin:s.duelWin || 0, name:s.name, shop:s.shop, color:s.color, avatar:s.avatar, genre:s.genre, decorPos:s.decorPos || {}, combos:s.combos || [], likes:s.likes || 0, likedToday:Object.keys(s.likedBy || {}), bot:s.bot, online:s.online, grow:s.grow || 0, best:s.best || 0,
         cash:Math.round(s.cash), debt:s.debt, price:s.price, rep:+s.rep.toFixed(3), stock:s.stock, stockVal:Math.round(s.stockVal),
         decor:s.decor || [], staff:s.staff, reno:s.reno, cute:(s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0), ad:s.ad, queue:s.queue, menus:s.menus, cur:s.cur, dev:s.dev ? {t:Math.ceil(s.dev.t)} : null,
         hist:s.hist, tips:s.tips, festPaid:s.festPaid, projPaid:s.projPaid, teaseUsed:s.teaseUsed || 0, fxU:+(s.fx || []).reduce((a, f) => a + f.u, 0).toFixed(1), revTotal:s.revTotal, found:s.found, bankrupt:s.bankrupt, cands:s.cands,
@@ -1228,12 +1234,12 @@ function startHost(fixedCode, resume, tries = 0, ep = 0, takeover = false) {
     G.peer = peer; G.isHost = true; G.code = code; G.epoch = ep; G.migrating = false; G.hostLost = null; G.myConn = 'host'; G.host = resume ? restoreHost(resume.host) : new Host();
     peer.on('connection', conn => {
       conn.on('open', () => G.conns.set(conn.peer, conn));
-      conn.on('data', d => { if (!G.conns.has(conn.peer)) G.conns.set(conn.peer, conn); G.host.handle(conn.peer, d); });
-      conn.on('close', () => { G.conns.delete(conn.peer); if (!G.host) return; const s = G.host.byConn(conn.peer); if (s) { s.online = false; G.host.checkReady(); } });
+      conn.on('data', d => { if (G.conns.get(conn.peer) !== conn) G.conns.set(conn.peer, conn); G.host.handle(conn.peer, d); });
+      conn.on('close', () => { if (G.conns.get(conn.peer) !== conn) return; G.conns.delete(conn.peer); if (!G.host) return; const s = G.host.byConn(conn.peer); if (s) { s.online = false; G.host.checkReady(); } });
       conn.on('error', () => {});
     });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
-    G.host.handle('host', {t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
+    G.host.handle('host', {t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe(), auto:!!G.autoName});
     if (takeover) { G.host.say(`${G.name}のスマホがホストを引き継いだ！ いない人の店はおまかせ営業で回すぜー`); G.host.addEv(`ホストが落ちたので${G.name}が引き継いだ`); }
     else if (resume) G.host.say(`${G.name || 'ホスト'}がもどってきた！ 試合再開するぜー！`);
     let last = performance.now(), saveT = 0;
@@ -1276,7 +1282,7 @@ function connectHost(code, ep) {
     conn.on('open', () => {
       if (G.isHost || (G.hostConn && G.hostConn.open && G.hostConn !== conn)) { conn.close(); return; }
       G.hostConn = conn; G.epoch = ep; G.hostLost = null; G.lastRx = Date.now();
-      conn.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
+      conn.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe(), auto:!!G.autoName});
     });
     conn.on('data', m => { if (conn !== G.hostConn) return; G.lastRx = Date.now(); onMsg(m); });
     conn.on('error', () => {});
@@ -1326,7 +1332,7 @@ function demoteToClient(c, peer) {
   if (G.peer && G.peer !== peer) try { G.peer.destroy(); } catch (e) {}
   G.peer = peer; G.myConn = peer.id; G.epoch = (G.epoch || 0) + 1; G.hostConn = c; G.lastRx = Date.now(); G.started = true;
   c.on('data', m => { if (c !== G.hostConn) return; G.lastRx = Date.now(); onMsg(m); });
-  c.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe()});
+  c.send({t:'join', key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre, profile:loadMe(), auto:!!G.autoName});
   toast('留守の間に、ほかの人がホストを引き継いでた。プレイヤーとしてもどったぜー');
 }
 document.addEventListener('visibilitychange', () => {
@@ -1343,7 +1349,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'growup': { const g = GROW[m.lv] || GROW[1]; celebrate('ランクアップ！', '', `「${g[0]}」になった！ 店の壁に「${g[2]}」が飾られて、街のマップの店も変わったぜー`); break; }
     case 'full': G.full = m; G.epoch = m.ep || 0; break;
-    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; show('sWait'); if (!G.isHost) try { localStorage.setItem('shotengai_guest', JSON.stringify({code:G.code, at:Date.now()})); } catch (e) {} guardBack(); break;
+    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; if (!G.st || G.st.ph === 'lobby' || G.st.ph === 'end') show('sWait'); if (!G.isHost) try { localStorage.setItem('shotengai_guest', JSON.stringify({code:G.code, at:Date.now()})); } catch (e) {} guardBack(); break;
     case 'deny': lmsg(m.text); $('#bJoin').disabled = false; break;
     case 's': onState(m); break;
     case 'news': addNews(m.text); break;
@@ -1511,7 +1517,7 @@ function renderWait() {
   setHTML($('#wList'), st.shops.map(s => `<div ${G.isHost && (st.mode === 'team' || st.mode === 'boss') ? `onclick="toHost({t:'setteam',id:${s.id}})" style="cursor:pointer"` : ''}><span>${st.mode === 'team' ? `<span class="mtag" style="background:${TEAM_C[s.team || 0]}">${TEAM_N[s.team || 0].replace('チーム', '')}</span>` : st.mode === 'boss' ? (s.id === st.bossId ? '<span class="mtag" style="background:#4a2f1b">ボス</span>' : '<span class="mtag" style="background:#5fae5a">商店街</span>') : ''}<span class="chip" style="background:${s.color}"></span>${esc(s.shop)} <span style="opacity:.6;font-size:12px">${s.bot ? 'CPU・' : ''}${esc(s.name)}・${esc((GENRES.find(g => g.id === s.genre) || {}).name || '')}</span></span>${s.bot && G.isHost ? `<span onclick="toHost({t:'kick',id:${s.id}})" style="font-size:12px;text-decoration:underline;cursor:pointer">外す</span>` : (s.online ? '' : '<span style="opacity:.5">切断</span>')}</div>`).join(''));
   const sg = stageOf2(st.act || 0);
   setHTML($('#wRules'), rulesHTML());
-  { const dd = st.days || 8; setHTML($('#wDays'), G.isHost ? `<div class="grid2">${[8, 16].map(n => `<button class="pbtn ${dd === n ? 'go' : 'sub'}" style="margin:0" onclick="toHost({t:'setdays',n:${n}})">${n}日勝負<small>約${n === 8 ? 10 : 20}分</small></button>`).join('')}</div>` + (st.shops.some(x => x.bot) ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${Object.entries(DIFFS).map(([k, v]) => `<button class="pbtn ${(st.diff || 'normal') === k ? 'on2' : 'sub'}" style="margin:0;padding:5px 0;font-size:13px" onclick="toHost({t:'setdiff',d:'${k}'})">CPU ${v[0]}</button>`).join('')}</div>` : '') + `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${Object.entries(MODES).map(([k, v]) => `<button class="pbtn ${(st.mode || 'ffa') === k ? 'on2' : 'sub'}" style="margin:0;padding:5px 0;font-size:13px" onclick="toHost({t:'setmode',m:'${k}'})">${v[0]}</button>`).join('')}</div><div class="note" style="margin:4px 0 0">${esc(MODES[st.mode || 'ffa'][1])}${st.mode === 'team' ? '。下の参加者をタップでチームを入れかえ' : st.mode === 'boss' ? '。下の参加者をタップでボスを選ぶ' : ''}</div>` : `<div style="text-align:center;font-size:16px">今回は <b>${dd}日勝負</b>（約${dd === 8 ? 10 : 20}分）</div>`); }
+  { const dd = st.days || 8; setHTML($('#wDays'), G.isHost ? `<div class="grid2">${[8, 16].map(n => `<button class="pbtn ${dd === n ? 'go' : 'sub'}" style="margin:0" onclick="toHost({t:'setdays',n:${n}})">${n}日勝負<small>約${n === 8 ? 10 : 20}分</small></button>`).join('')}</div>` + (st.shops.some(x => x.bot) ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${Object.entries(DIFFS).map(([k, v]) => `<button class="pbtn ${(st.diff || 'normal') === k ? 'on2' : 'sub'}" style="margin:0;padding:5px 0;font-size:13px" onclick="toHost({t:'setdiff',d:'${k}'})">CPU ${v[0]}</button>`).join('')}</div>` : '') + `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${Object.entries(MODES).map(([k, v]) => `<button class="pbtn ${(st.mode || 'ffa') === k ? 'on2' : 'sub'}" style="margin:0;padding:5px 0;font-size:13px" onclick="toHost({t:'setmode',m:'${k}'})">${v[0]}</button>`).join('')}</div><div class="note" style="margin:4px 0 0">${esc(MODES[st.mode || 'ffa'][1])}${st.mode === 'team' ? '。下の参加者をタップでチームを入れかえ' : st.mode === 'boss' ? '。下の参加者をタップでボスを選ぶ' : ''}</div>` : `<div style="text-align:center;font-size:16px">今回は <b>${dd}日勝負</b>（約${dd === 8 ? 10 : 20}分）</div><div style="text-align:center;font-size:15px;margin-top:4px">遊び方：<b>${esc(MODES[st.mode || 'ffa'][0])}</b>${st.shops.some(x => x.bot) ? `・CPU <b>${esc(DIFFS[st.diff || 'normal'][0])}</b>` : ''}</div><div class="note" style="margin:4px 0 0">${esc(MODES[st.mode || 'ffa'][1])}</div><div class="note" style="margin:2px 0 0;opacity:.8">ルール（日数・遊び方・CPUの強さ）は、部屋を作った人が決める。変えたいときは部屋を作った人に言ってね</div>`); }
   setHTML($('#wStreet'), st.street ? (st.street.saved ? `この商店街：<b>第${st.street.season}期</b>・${sg.cur[2]} ${sg.cur[1]}（活性度${st.act}）<br>前回の続きから遊ぶ（期＝何回目の試合か、活性度＝街のにぎわい。建てた施設は残る）。<br><b>長いゴール</b>：何試合もかけて「${STAGE_GOAL()}」まで育てる（あと${Math.max(0, STAGES.length - 1 - STAGES.indexOf(sg.cur))}段階）。${G.isHost ? '<span style="text-decoration:underline" onclick="if(confirm(\'商店街をリセットして、シャッター街から始める？\'))toHost({t:\'newstreet\'})">新しい商店街にする（いまの街は消える）</span>' : ''}` : '新しい商店街（シャッター街）から始まる') : '');
   $('#hostCtl').style.display = G.isHost ? 'block' : 'none';
   $('#wWait').style.display = G.isHost ? 'none' : 'block';
@@ -1544,6 +1550,8 @@ function coinFly(d) {
 
 const NOV = () => (loadMe().seasons || 0) < 1;
 const UNLOCK_DAY = {shop:1, menu:2, bank:3, staff:3, friends:4, rival:5};
+// 1試合目はゆっくり、2試合目は少し早く解放。3試合目からは最初から全部
+function unlockDays() { const n = loadMe().seasons || 0; return n < 1 ? UNLOCK_DAY : n < 2 ? {shop:1, menu:1, bank:2, staff:2, friends:3, rival:3} : null; }
 const UNLOCK_TXT = {
   menu:['メニュー開発ができるようになった', '「メニュー」タブで¥5,000払うと、新しいメニューができる（30秒くらい）。おいしいメニューほど、高い値段でも売れる。できたらタップで切りかえる'],
   bank:['お金の出入りが見られるようになった', '「お金」タブで、毎日いくら入って、何にいくら出ていったかが見られる。足りないときは借りることもできる（利息あり）'],
@@ -1577,8 +1585,8 @@ function renderGame() {
       setHTML($('#evline'), `<span class="ell" style="display:block"><span class="duelline">${ico('duel')}<b class="${lead ? 'pos' : 'neg'}">${lead ? '勝ち中' : '負け中'} ${lead ? '+' : '−'}${yen(Math.abs(my - th))}</b> vs ${esc(o.name)}</span></span>`); }
     else { G.duelLead = undefined; setHTML($('#evline'), ev ? `${st.ph === 'day' || st.day === 0 ? '今日' : 'あした'}：<b>${esc(ev.name)}</b>${trendNow(st) ? `・流行<b>${esc(trendNow(st))}</b>` : ''}${shunNow(st) ? `・旬<b>${esc(ING_N[shunNow(st)] || '')}</b>` : ''}` : ''); } }
   if (!$('#msgbar').textContent && st.news.length) $('#msgbar').textContent = tx(st.news[st.news.length - 1]);
-  const dayNow = Math.max(1, st.ph === 'report' ? st.day + 1 : st.day); const vet = !NOV();
-  const unlock = UNLOCK_DAY;
+  const dayNow = Math.max(1, st.ph === 'report' ? st.day + 1 : st.day); const UD = unlockDays(); const vet = !UD;
+  const unlock = UD || {};
   G.locked = k => !vet && dayNow < (unlock[k] || 1) && st.ph !== 'end';
   if (!G.unlSeen) { try { const u = JSON.parse(localStorage.getItem('shotengai_unl')); if (u && u.code === G.code) G.unlSeen = u.seen; } catch (e) {} }
   if (!vet && st.ph === 'report' && st.day >= 1) { const nk = Object.keys(UNLOCK_TXT).find(k => unlock[k] > 1 && unlock[k] <= dayNow && !(G.unlSeen || []).includes(k)); if (nk && !G.unlWait) { G.unlWait = true; setTimeout(() => { G.unlWait = false; if (!$('#sheet').classList.contains('on') && G.st && G.st.ph === 'report' && !(G.unlSeen || []).includes(nk)) showUnlock(nk); }, 600); } }
@@ -1833,7 +1841,7 @@ function panelHTML(tab, s, st) {
           <div class="prog"><i style="width:${Math.min(100, st.proj.pool / (st.proj.cost || P.cost) * 100)}%"></i></div>
           <div class="note">${yen(st.proj.pool)} / ${yen(st.proj.cost || P.cost)}</div>
           <div class="note">${byList.length ? '出してくれた人：' + byList.map(([x, v]) => `<span class="chip" style="background:${x.color}"></span>${esc(x.shop)} ${yen(v)}`).join('　') : 'まだ誰も出してない。最初の1人になろう'}</div>
-          <button class="pbtn go" data-a="invest">${yen(INVEST)} 出資する<small>手元 ${yen(me().cash)}</small></button></div></div>` : `<div class="note">プロジェクトは全部完成した！</div>`}
+          <button class="pbtn go" data-a="invest">${yen(INVEST)} 出資する<small>手元 ${yen(me().cash)}</small></button><div class="note" style="margin-top:4px"><b>出資のごほうび</b>：出したお金は順位のもうけから引かれない。さらに、出した回数だけ<b>あなたの店にお客が寄る</b>（1回ごとに約+6%・10回まで。いま${me().spon || 0}回）</div></div></div>` : `<div class="note">プロジェクトは全部完成した！</div>`}
         ${facWin}
 <div class="win" style="margin:0 0 10px"><div class="ttl">${stg[2]} ${stg[1]}<span>第${st.street.season}期・活性度 ${st.act}</span></div><div class="bd">
           <div class="prog"><i style="width:${pct}%"></i></div>
@@ -2990,7 +2998,7 @@ function frame(ts) {
   const saved = JSON.parse(localStorage.getItem('shotengai') || '{}');
   G.key = saved.key || (Math.random().toString(36).slice(2) + Date.now().toString(36));
   G.color = COLORS.includes(saved.color) ? saved.color : pick(COLORS);
-  $('#iName').value = saved.name || ''; $('#iShop').value = saved.shop || '';
+  $('#iName').value = saved.name || ''; $('#iShop').value = '';
   const box = $('#colors');
   COLORS.forEach(c => {
     const s = document.createElement('div'); s.className = 'sw' + (c === G.color ? ' on' : ''); s.style.background = c;
@@ -3018,7 +3026,7 @@ function frame(ts) {
     if (gs && Date.now() - gs.at < 90 * 60000 && (!code || code === gs.code) && !loadGame()) { $('#iCode').value = gs.code; lmsg('試合にもどってる…'); setTimeout(() => { if (!G.started) $('#bJoin').click(); }, 300); } }
   const ready = () => {
     G.name = $('#iName').value.trim().slice(0, 8);
-    G.shop = $('#iShop').value.trim().slice(0, 10) || (G.name ? autoShop(G.genre, G.name) : '');
+    G.autoName = !$('#iShop').value.trim() || $('#iShop').value === G.autoShopV; G.shop = (G.autoName ? '' : $('#iShop').value.trim().slice(0, 10)) || (G.name ? autoShop(G.genre, G.name) : '');
     if (!G.name) { lmsg('なまえを入れてね'); return false; }
     if (typeof Peer === 'undefined') { lmsg('通信の部品が読み込めなかった。電波を確認して再読み込みしてね'); return false; }
     localStorage.setItem('shotengai', JSON.stringify({key:G.key, name:G.name, shop:G.shop, color:G.color, avatar:G.avatar, genre:G.genre}));
