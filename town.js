@@ -50,7 +50,13 @@ function townShops() {
     .map(([id, name]) => ({id, cat:'お店', name, w:1.05, cost:{wood:5, brick:5, light:1}, nig:9, big:true, fac:true, lv:2}));
   return g.concat(f);
 }
-let TALL = null; const tAll = () => TALL || (TALL = TITEMS.concat(townShops()));
+// くじでしか出ない飾り（街コインで引く）
+const TGACHA = [
+  {id:'d_bear', name:'くまのぬいぐるみ', w:0.45}, {id:'d_books', name:'外の本棚', w:0.6}, {id:'d_niche', name:'飾り棚', w:0.6}, {id:'g_iza_lantern', name:'赤ちょうちん', w:0.4, lamp:true},
+  {id:'g_rec_player', name:'レコードプレーヤー', w:0.55}, {id:'g_dag_shelf', name:'駄菓子の棚', w:0.7}, {id:'g_onsen_milk', name:'牛乳の冷蔵庫', w:0.55}, {id:'g_tai_case', name:'たい焼きケース', w:0.6},
+  {id:'g_photo_camera', name:'古いカメラ', w:0.45}, {id:'g_curry_deco', name:'つり鉢植え', w:0.55},
+].map(x => Object.assign({cat:'もちもの', cost:{}, nig:3, small:true, gacha:true}, x));
+let TALL = null; const tAll = () => TALL || (TALL = TITEMS.concat(townShops(), TGACHA));
 const tItem = id => tAll().find(x => x.id === id);
 const tI = id => tItem(id) || {};
 // かくし名所（置き方の組み合わせで生まれる）。req＝作れるようになる条件（ヒントを出す順に使う）
@@ -66,6 +72,7 @@ const SPOTS = [
   {id:'onsengai', name:'温泉街', hint:'温泉とサウナを、となり同士に', bonus:8, req:T => T.played.includes('onsen') && T.played.includes('sauna'), lock:'温泉とサウナで遊ぶと'},
   {id:'asaichi', name:'朝市', hint:'八百屋とパン屋を、となり同士に', bonus:8, req:T => T.played.includes('bakery') && townMax(T) >= 2, lock:'パン屋で遊んで、Lv3になると'},
   {id:'gakusei', name:'学生街', hint:'本屋とゲームセンターを、となり同士に', bonus:8, req:T => townMax(T) >= 2, lock:'Lv3になると'},
+  {id:'allstar', name:'商店街オールスター', hint:'16ジャンルのお店を、ぜんぶ街に建てる', bonus:30, req:T => T.played.length >= GENRES.length, lock:'16ジャンルぜんぶで遊ぶと'},
   {id:'seichi', name:'恋人の聖地', hint:'ハートのアーチと噴水を、となり同士に', bonus:12, req:T => townMax(T) >= 2, lock:'Lv3になると'},
 ];
 const spotOpen = (T, s) => !s.req || s.req(T);
@@ -85,7 +92,7 @@ const TQUESTS = [
   {t:'かくし名所をぜんぶ見つけて、にぎわい300の「日本一の街」へ', ok:T => T.found.length >= SPOTS.length && townNig(T) >= 300, rew:{coin:50}},
 ];
 const MAT0 = {wood:0, brick:0, flower:0, light:0, coin:0};
-function newTown() { return {v:1, mat:{wood:16, brick:10, flower:8, light:4, coin:5}, g:{}, gr:{}, found:[], q:0, played:[], awarded:[], last:Date.now(), maxLv:0}; }
+function newTown() { return {v:1, mat:{wood:16, brick:10, flower:8, light:4, coin:5}, g:{}, gr:{}, found:[], q:0, played:[], awarded:[], last:Date.now(), maxLv:0, inv:{}, land:0, order:null, lastRes:null}; }
 function loadTown() {
   let T = newTown();
   try { const t = JSON.parse(localStorage.getItem(TOWN_KEY)); if (t && t.v) { T = Object.assign(newTown(), t); T.mat = Object.assign({}, MAT0, t.mat || {}); } } catch (e) {}
@@ -116,10 +123,10 @@ function townNig(T) {
 function townLv(T) { const n = townNig(T); let lv = 0; TOWN_LV.forEach((x, i) => { if (n >= x[0]) lv = i; }); return lv; }
 const townMax = T => Math.max(T.maxLv || 0, townLv(T)); // 一度広がった土地・解放は閉じない
 function zoneOf(x, y) { const d = Math.max(Math.abs(x - 6.5), Math.abs(y - 6.5)); return d < 3.5 ? 0 : d < 5.5 ? 1 : 2; }
-function zoneOpen(T, x, y) { const z = zoneOf(x, y), lv = townMax(T); return z === 0 || (z === 1 && lv >= 2) || (z === 2 && lv >= 4); }
+function zoneOpen(T, x, y) { const z = zoneOf(x, y), lv = townMax(T), l = T.land || 0; return z === 0 || (z === 1 && (lv >= 2 || l >= 1)) || (z === 2 && (lv >= 4 || l >= 2)); }
 function canPay(T, cost) { return Object.entries(cost).every(([m, n]) => (T.mat[m] || 0) >= n); }
 function pay(T, cost, sign = -1) { for (const [m, n] of Object.entries(cost)) T.mat[m] = (T.mat[m] || 0) + sign * n; }
-const costTxt = c => Object.entries(c).filter(([, n]) => n).map(([m, n]) => MAT_N[m] + n).join('＋') || 'タダ';
+const costTxt = c => Object.entries(c).filter(([m, n]) => n && MAT_N[m]).map(([m, n]) => MAT_N[m] + n).join('＋') || 'タダ';
 // かくし名所の判定
 function checkSpots(T) {
   const at = (x, y) => T.g[tk(x, y)] || '';
@@ -139,6 +146,7 @@ function checkSpots(T) {
     hananomichi:() => Object.keys(T.gr).filter(k => T.gr[k] === 'bloom' && nearRoad(T, k)).length >= 6,
     gakusei:() => adj('b_book', 'b_game'),
     seichi:() => adj('m_arch', 'p_fountain'),
+    allstar:() => GENRES.every(g => cells.some(c => c.id === g.look)),
     yatai:() => line3(id => tI(id).food),
     tsuribori:() => { for (let y = 0; y < TN - 1; y++) for (let x = 0; x < TN - 1; x++) if (gr(x, y) === 'water' && gr(x + 1, y) === 'water' && gr(x, y + 1) === 'water' && gr(x + 1, y + 1) === 'water') { const pool = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]; if (pool.some(([px, py]) => N4.some(([dx, dy]) => at(px + dx, py + dy) === 'stool'))) return true; } return false; },
   };
@@ -146,6 +154,20 @@ function checkSpots(T) {
   for (const s of SPOTS) if (!T.found.includes(s.id) && ok[s.id] && ok[s.id]()) { T.found.push(s.id); fresh.push(s); }
   return fresh;
 }
+// 街からの注文（試合の結果でかなう。3試合で入れかわる）
+const TORDERS = [
+  {id:'genre', t:o => `${(GENRES.find(g => g.id === o.g) || {}).name}で遊んでほしい`, ok:(o, R) => R.genre === o.g, rew:{wood:6, brick:5, coin:4}},
+  {id:'top2', t:() => '2位以内に入ってほしい', ok:(o, R) => R.r <= 1, rew:{coin:8, light:2}},
+  {id:'win', t:() => '1位をとってほしい（むずかしい）', ok:(o, R) => R.r === 0, rew:{coin:15, light:4, brick:4}},
+  {id:'award', t:() => '授賞式で賞を1つもらってほしい', ok:(o, R) => R.aw >= 1, rew:{light:3, flower:5}},
+  {id:'fun', t:() => '食べ物じゃないお店で遊んでほしい', ok:(o, R) => !FOODG.includes(R.genre), rew:{flower:5, coin:5}},
+];
+function newOrder(T) {
+  const not = GENRES.filter(g => !T.played.includes(g.id));
+  const pool = TORDERS.filter(o => o.id !== 'genre' || not.length); const o = pool[Math.floor(Math.random() * pool.length)];
+  T.order = {id:o.id, left:3, g:o.id === 'genre' ? not[Math.floor(Math.random() * not.length)].id : null};
+}
+const orderOf = T => T.order && TORDERS.find(o => o.id === T.order.id);
 // ===== 試合が終わったら素材をもらう =====
 function townAward(st, s) {
   const T = loadTown(); const key = (G.code || '') + ':' + st.street.season + ':' + (st.shops || []).length;
@@ -154,8 +176,16 @@ function townAward(st, s) {
   if (r < 0) return null;
   const k = DAYS / 8, aw = (st.awards || []).filter(a => a[1] === s.shop).length;
   const got = {wood:Math.round((6 + 2 * (n - 1 - r)) * k), brick:Math.round((4 + (n - 1 - r)) * k), flower:Math.round(3 * k) + aw, light:1 + aw + (r === 0 ? 2 : 0), coin:Math.round((4 + 3 * (n - 1 - r)) * k)};
+  const R = {r, n, genre:s.genre, aw};
+  if (!T.order) newOrder(T);
+  const od = orderOf(T); let msg = '';
+  if (od && od.ok(T.order, R)) { for (const [m, v] of Object.entries(od.rew)) got[m] = (got[m] || 0) + v; msg = `街からの注文「${od.t(T.order)}」をかなえた！ごほうびも入ってる`; T.order = null; }
+  else if (od && --T.order.left <= 0) T.order = null;
   pay(T, got, 1);
+  T.lastRes = {r:r + 1, n, genre:s.genre};
   if (s.genre && !T.played.includes(s.genre)) T.played.push(s.genre);
+  if (!T.order) newOrder(T);
+  got._msg = msg;
   T.awarded.push(key); T.awarded = T.awarded.slice(-30); saveTown(T);
   return got;
 }
@@ -212,7 +242,8 @@ function townResize() {
   c.width = w * dpr; c.height = h * dpr; c.style.height = h + 'px'; TV.w = w; TV.h = h; TV.dpr = dpr;
   TV.tw = w / TN; TV.th = TV.tw / 2;
 }
-function townFit() { const lv = townMax(TV.T); TV.zoom = lv >= 4 ? 1 : lv >= 2 ? 1.35 : 2.0; TV.ox = 0; TV.oy = TV.h / 2 - TV.h * 0.12 - 7 * TV.th * TV.zoom; }
+function townFitLand() { townFit(); }
+function townFit() { const lv = Math.max(townMax(TV.T), TV.T.land >= 2 ? 4 : TV.T.land >= 1 ? 2 : 0); TV.zoom = lv >= 4 ? 1 : lv >= 2 ? 1.35 : 2.0; TV.ox = 0; TV.oy = TV.h / 2 - TV.h * 0.12 - 7 * TV.th * TV.zoom; }
 function townRezoom(z0) { const f = TV.zoom / z0, cy = TV.h / 2 - TV.h * 0.12; TV.ox *= f; TV.oy = cy - (cy - TV.oy) * f; }
 function tIso(x, y) { const z = TV.zoom, tw = TV.tw * z, th = TV.th * z; return [TV.w / 2 + TV.ox + (x - y) * tw / 2, TV.h * 0.12 + TV.oy + (x + y) * th / 2]; }
 function tPick(px, py) { const z = TV.zoom, tw = TV.tw * z, th = TV.th * z; const a = (px - TV.w / 2 - TV.ox) / (tw / 2), b = (py - TV.h * 0.12 - TV.oy) / (th / 2); const x = Math.floor((a + b) / 2), y = Math.floor((b - a) / 2); return x >= 0 && y >= 0 && x < TN && y < TN ? [x, y] : null; }
@@ -241,12 +272,23 @@ function drawTown(dt) {
       if (it.lamp && (night || dusk)) { const gl = x.createRadialGradient(px, py + th * 0.2, 0, px, py + th * 0.2, tw * 0.9); gl.addColorStop(0, 'rgba(255,220,130,.55)'); gl.addColorStop(1, 'rgba(255,220,130,0)'); x.fillStyle = gl; x.fillRect(px - tw, py - tw * 0.7, tw * 2, tw * 1.8); } }}); }
   for (const a of TV.walkers) things.push({d:a.x + a.y + 0.6, f:() => { const fr = a.img + '_w' + (Math.floor(TV.t * 6 + a.seed) % 4); const im = ART.img[fr] || ART.img[a.img]; if (!im) return; const [px, py] = tIso(a.x, a.y); const w = tw * 0.32, h = w * im.naturalHeight / im.naturalWidth; x.save(); if (a.flip) { x.translate(px, 0); x.scale(-1, 1); x.translate(-px, 0); } x.drawImage(im, px - w / 2, py + th * 0.55 - h, w, h); x.restore(); }});
   things.sort((a, b) => a.d - b.d).forEach(t => t.f());
+  if (TV.say && TV.say.a && TV.walkers.includes(TV.say.a)) { const a = TV.say.a; const [px, py] = tIso(a.x, a.y); x.font = `${Math.round(11)}px "DotGothic16",sans-serif`; const w = x.measureText(TV.say.t).width + 12, bx = Math.max(4, Math.min(TV.w - w - 4, px - w / 2)), by = py - tw * 0.55 - 18;
+    x.fillStyle = '#fffdf5'; x.strokeStyle = '#6b4226'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(bx, by, w, 18, 6); x.fill(); x.stroke(); x.fillStyle = '#4a2f1b'; x.textBaseline = 'middle'; x.fillText(TV.say.t, bx + 6, by + 9.5); }
   if (night) { x.fillStyle = 'rgba(20,25,60,.28)'; x.fillRect(0, 0, TV.w, TV.h); }
   TV.fx = TV.fx.filter(p => (p.t += dt) < 1.2); for (const p of TV.fx) { x.globalAlpha = 1 - p.t / 1.2; x.fillStyle = p.c; x.fillRect(p.x + p.vx * p.t * 40, p.y + p.vy * p.t * 40 + 30 * p.t * p.t, 3, 3); } x.globalAlpha = 1;
 }
 function townSparkle(gx, gy, n = 18) { const [px, py] = tIso(gx, gy); for (let i = 0; i < n; i++) TV.fx.push({x:px, y:py, vx:Math.random() * 2 - 1, vy:-Math.random() * 1.5, t:0, c:['#ffd84d', '#ff7fa8', '#ffffff', '#7cc8ec'][i % 4]}); }
 // 歩くお客：にぎわい5ごとに1人（最大24人）。道があれば道を歩く
+function residentLine(T) {
+  const L = ['いい街になってきたねえ', 'ここ、散歩にちょうどいい', '今日はなに食べよう', 'あの店、また行きたい'];
+  const R = T.lastRes; if (R) { const gn = (GENRES.find(g => g.id === R.genre) || {}).name; if (gn) L.push(`この前の${gn}、よかったよ`); L.push(R.r === 1 ? `この前${R.n}店中1位だったんでしょ？すごっ` : `この前${R.r}位だったね。次いけるよ`); }
+  for (const id of T.found.slice(-3)) { const sp = SPOTS.find(x => x.id === id); if (sp) L.push(`${sp.name}、好きなんだよね`); }
+  if (T.order) { const od = orderOf(T); if (od) L.push(`ねえ、${od.t(T.order)}なー`); }
+  if (!countG(T, 'road')) L.push('道がなくて歩きにくい…');
+  return L[Math.floor(Math.random() * L.length)];
+}
 function stepWalkers(dt) {
+  TV.sayT = (TV.sayT || 2) - dt; if (TV.sayT <= 0 && TV.walkers.length) { TV.sayT = 4 + Math.random() * 3; TV.say = {a:TV.walkers[Math.floor(Math.random() * TV.walkers.length)], t:TV.ro ? 'いい街だね' : residentLine(TV.T)}; } else if (TV.sayT < 1.5 && TV.say) TV.say = null;
   const T = TV.T, want = Math.min(24, Math.floor(townNig(T) / 5)), roads = [];
   for (let y = 0; y < TN; y++) for (let x = 0; x < TN; x++) if (isRoad(T, x, y)) roads.push([x, y]);
   while (TV.walkers.length < want) { const p = roads.length ? roads[Math.floor(Math.random() * roads.length)] : [5 + Math.floor(Math.random() * 4), 5 + Math.floor(Math.random() * 4)]; TV.walkers.push({x:p[0] + 0.5, y:p[1] + 0.5, tx:p[0] + 0.5, ty:p[1] + 0.5, img:'c' + (1 + Math.floor(Math.random() * 16)), seed:Math.random() * 10, flip:false}); }
@@ -266,7 +308,7 @@ function townCeleTick(dt) {
   const e = $('#tCele'); if (!e) return;
   if (TV.ct > 0) { TV.ct -= dt; if (TV.ct <= 0) e.classList.remove('on'); return; }
   const n = TV.cq.shift(); if (!n) return;
-  e.innerHTML = `<b>${esc(n[0])}</b><span>${esc(n[1])}</span>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); TV.ct = 2.4;
+  e.innerHTML = `<b>${esc(n[0])}</b><span>${esc(n[1])}</span>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add("on"); TV.ct = TV.cq.length ? 1.1 : 2.4;
   SND.play(/名所|ランク/.test(n[0]) ? 'fanfare' : 'level'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
 }
 // ===== 操作 =====
@@ -289,6 +331,7 @@ function townTap(gx, gy, drag) {
     if (T.g[k] || T.gr[k] === 'water' || isRoad(T, gx, gy)) { townMsg('そこには置けない（空いている草や花畑に）'); return; }
     delete T.g[TV.hold.k]; T.g[k] = TV.hold.id; TV.hold = null; townSparkle(gx, gy, 8); SND.play('tap'); townCommit(); return; }
   if (tool.kind === 'del') { const [ax, ay] = townAt(gx, gy); const k = tk(ax, ay);
+    if (T.g[k] && tI(T.g[k]).gacha) { const it = tI(T.g[k]); T.inv[it.id] = (T.inv[it.id] || 0) + 1; delete T.g[k]; townMsg(`${it.name}をもちものにもどした`); townCommit(); return; }
     if (T.g[k]) { const it = tItem(T.g[k]) || {cost:{}, name:'物'}; const back = {}; for (const [m, n] of Object.entries(it.cost)) back[m] = Math.floor(n / 2); pay(T, back, 1); delete T.g[k]; townMsg(`${it.name}をこわした（素材が半分もどった。動かすだけなら「うごかす」がタダ）`); SND.play('coin'); }
     else if (T.gr[k]) { delete T.gr[k]; townMsg('地面を草にもどした'); }
     townCommit(); return; }
@@ -299,9 +342,11 @@ function townTap(gx, gy, drag) {
     if (T.g[k] && g.id !== 'bloom') { if (!drag) townMsg('物がある所には道や池をぬれない'); return; }
     if (!canPay(T, g.cost)) { townMsg(`素材が足りない（${costTxt(g.cost)}）`); return; }
     pay(T, g.cost); T.gr[k] = g.id; SND.play('tap'); townCommit(); return; }
-  const it = tItem(tool.id); if (!it) return;
+  const it = tool.kind === 'inv' ? TGACHA.find(g => g.id === tool.id) : tItem(tool.id); if (!it) return;
+  if (tool.kind === 'inv' && !(T.inv[it.id] > 0)) { TV.tool = null; townUI(); return; }
   if (T.g[k]) { townMsg('もう物がある。「うごかす」か「こわす」で空けてね'); return; }
   if (T.gr[k] === 'water' || isRoad(T, gx, gy)) { townMsg(T.gr[k] === 'water' ? '池の上には置けない' : '道の上には置けない（道のとなりに置こう）'); return; }
+  if (tool.kind === 'inv') { T.inv[it.id]--; T.g[k] = it.id; if (!T.inv[it.id]) TV.tool = null; townSparkle(gx, gy, 14); SND.play('sparkle'); townCommit(); return; }
   if (!canPay(T, it.cost)) { townMsg(`素材が足りない（${costTxt(it.cost)}）。試合で集めるか「工房」で作りかえよう`); return; }
   pay(T, it.cost); T.g[k] = it.id; townSparkle(gx, gy, 10); SND.play(it.big ? 'sparkle' : 'tap'); townCommit();
 }
@@ -327,16 +372,25 @@ function townUI() {
   $('#tHead').innerHTML = `<div class="tlv">Lv${lv + 1} ${esc(TOWN_LV[lv][1])}</div><div class="tnig">にぎわい ${nig}${nx ? ` / 次 ${nx[0]}` : ''}</div>`;
   $('#tMats').innerHTML = MATS.map(([m, n]) => `<span class="tm"><b>${n}</b>${T.mat[m] || 0}</span>`).join('');
   const q = TQUESTS[T.q];
-  $('#tQuest').innerHTML = q ? `<b>やること</b> ${esc(q.t)}<span class="trew">ごほうび ${costTxt(q.rew)}</span>` : '<b>やること</b> ぜんぶクリア！自由に街をつくろう';
-  const cats = ['地面', 'お店', '名所', '自然', '明かり', 'ひと休み', 'お楽しみ', '工房', '名所帳'];
+  if (!T.order) { newOrder(T); saveTown(T); }
+  const od = orderOf(T);
+  $('#tQuest').innerHTML = (q ? `<b>やること</b> ${esc(q.t)}<span class="trew">ごほうび ${costTxt(q.rew)}</span>` : '<b>やること</b> ぜんぶクリア！自由に街をつくろう')
+    + (od ? `<div class="tord"><b>街からの注文</b> 次の試合で${esc(od.t(T.order))}<span class="trew">かなえると ${costTxt(od.rew)}・あと${T.order.left}試合で入れかわる</span></div>` : '');
+  const cats = ['地面', 'お店', '名所', '自然', '明かり', 'ひと休み', 'お楽しみ', 'もちもの', '工房', '名所帳'];
   $('#tCats').innerHTML = cats.map(c => `<button class="tcat ${TV.cat === c && !(TV.tool && /del|move/.test(TV.tool.kind)) ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')
     + `<button class="tcat mv ${TV.tool && TV.tool.kind === 'move' ? 'on' : ''}" data-mv="1">うごかす</button><button class="tcat del ${TV.tool && TV.tool.kind === 'del' ? 'on' : ''}" data-del="1">こわす</button>`;
   let html = '';
   if (TV.cat === '地面') html = GROUNDS.map(g => `<button class="tit ${TV.tool && TV.tool.id === g.id ? 'on' : ''}" data-k="ground" data-id="${g.id}"><span class="tsw g_${g.id}"></span><span class="tn">${g.name}</span><span class="tc">${costTxt(g.cost)}</span></button>`).join('') + `<div class="note" style="grid-column:1/-1">${esc((GROUNDS.find(g => TV.tool && g.id === TV.tool.id) || {text:'道を引くと、お客が歩きはじめる。お店と名所は道のとなりに建てるとにぎわい2倍'}).text)}。指でなぞると続けてぬれる</div>`;
-  else if (TV.cat === '工房') html = TCRAFT.map((r, i) => `<button class="tit wide" data-craft="${i}" ${canPay(T, r.from) ? '' : 'disabled'}><span class="tn">${costTxt(r.from)} → ${costTxt(r.to)}</span></button>`).join('') + '<div class="note" style="grid-column:1/-1">あまった素材を、足りない素材に作りかえる</div>';
+  else if (TV.cat === '工房') html = `<button class="tit wide" data-gacha="1" ${T.mat.coin >= 5 ? '' : 'disabled'}><span class="tn">くじを引く（街コイン5）</span><span class="tc">ここでしか出ない飾りが出る（${TGACHA.length}種）</span></button>`
+    + (zoneOpen(T, 2, 2) ? '' : `<button class="tit wide" data-land="1" ${T.mat.coin >= 25 ? '' : 'disabled'}><span class="tn">外側の土地を先に広げる（街コイン25）</span></button>`)
+    + (zoneOpen(T, 0, 0) || !zoneOpen(T, 2, 2) ? '' : `<button class="tit wide" data-land="2" ${T.mat.coin >= 60 ? '' : 'disabled'}><span class="tn">いちばん外の土地を先に広げる（街コイン60）</span></button>`)
+    + TCRAFT.map((r, i) => `<button class="tit wide" data-craft="${i}" ${canPay(T, r.from) ? '' : 'disabled'}><span class="tn">${costTxt(r.from)} → ${costTxt(r.to)}</span></button>`).join('') + '<div class="note" style="grid-column:1/-1">あまった素材を、足りない素材に作りかえる</div>';
   else if (TV.cat === '名所帳') { const can = SPOTS.filter(s => !T.found.includes(s.id) && spotOpen(T, s)).slice(0, 2);
     html = SPOTS.map(s => T.found.includes(s.id) ? `<div class="tspot ok"><b>${esc(s.name)}</b> にぎわい+${s.bonus}</div>` : can.includes(s) ? `<div class="tspot hint">？？？<br><small>ヒント：${esc(s.hint)}</small></div>` : `<div class="tspot">？？？${spotOpen(T, s) ? '' : `<small>（${esc(s.lock)}ヒントが出る）</small>`}</div>`).join('')
       + `<div class="note" style="grid-column:1/-1">見つけた名所 ${T.found.length}/${SPOTS.length}。ヒントは今つくれるものから2つずつ出る</div>`; }
+  else if (TV.cat === 'もちもの') { const have = TGACHA.filter(g => (T.inv[g.id] || 0) > 0);
+    html = have.map(it => `<button class="tit ${TV.tool && TV.tool.id === it.id ? 'on' : ''}" data-k="inv" data-id="${it.id}"><img src="assets/${it.id}.png" alt=""><span class="tn">${esc(it.name)}</span><span class="tc">×${T.inv[it.id]}</span></button>`).join('')
+      + `<div class="note" style="grid-column:1/-1">${have.length ? '' : 'まだ何もない。'}「工房」のくじで出た飾り。置くのはタダ、こわすともちものにもどる（集めた種類 ${TGACHA.filter(g => T.seen && T.seen.includes(g.id)).length}/${TGACHA.length}）</div>`; }
   else {
     html = tAll().filter(it => it.cat === TV.cat).map(it => {
       const lock = it.shop && !T.played.includes(it.shop) ? `${(GENRES.find(g => g.id === it.shop) || {}).name}で1回遊ぶと建てられる` : it.lv && townMax(T) < it.lv ? `Lv${it.lv + 1}から` : '';
@@ -376,6 +430,9 @@ function townBind() {
     else if (b.dataset.mv) { TV.tool = TV.tool && TV.tool.kind === 'move' ? null : {kind:'move'}; townMsg(TV.tool ? '動かしたい物をタップ → 置きたいマスをタップ（タダ）' : ''); }
     else { TV.cat = b.dataset.c; TV.tool = null; } townUI(); });
   $('#tItems').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || !TV || TV.ro) return;
+    if (b.dataset.gacha) { const T = TV.T; if (T.mat.coin < 5) return; T.mat.coin -= 5; const g = TGACHA[Math.floor(Math.random() * TGACHA.length)]; T.inv[g.id] = (T.inv[g.id] || 0) + 1; T.seen = T.seen || []; const nw = !T.seen.includes(g.id); if (nw) T.seen.push(g.id);
+      townCele(nw ? 'NEW！' : 'くじ', `「${g.name}」が出た！${nw ? '' : '（もう持ってる）'}もちものに入れた`); SND.play('choice'); townCommit(); return; }
+    if (b.dataset.land) { const T = TV.T, n = +b.dataset.land, c = n === 1 ? 25 : 60; if (T.mat.coin < c) return; T.mat.coin -= c; T.land = Math.max(T.land || 0, n); townFitLand(); townCele('土地が広がった！', n === 1 ? '外側の土地が使えるようになった' : 'いちばん外の土地が使えるようになった'); townCommit(); return; }
     if (b.dataset.craft !== undefined) { const r = TCRAFT[+b.dataset.craft]; if (!canPay(TV.T, r.from)) return; pay(TV.T, r.from); pay(TV.T, r.to, 1); SND.play('coin'); townCommit(); return; }
     if (!b.dataset.k) return;
     const same = TV.tool && TV.tool.id === b.dataset.id; TV.tool = same ? null : {kind:b.dataset.k, id:b.dataset.id};

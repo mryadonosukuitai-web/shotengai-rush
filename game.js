@@ -549,6 +549,7 @@ class Host {
     this.jvs = []; this.day = 0; this.phase = 'report'; this.t = PREP_SEC; this.nev = EVENTS[0]; this.ready = new Set();
     this.fest = {pool:0, target:6000 * Math.max(2, this.shops.length), ready:false, active:false};
     this.say('開店準備するぜー！ 値段→仕込み→準備OKの順でいけるぜー！');
+    { const fans = this.shops.filter(x => (x.townLv || 0) >= 1); if (fans.length) this.say(fans.map(x => `${x.shop}（街Lv${x.townLv + 1}）`).join('・') + 'の地元から応援団が来るぜー！ 最初の2日だけお客が少し増える'); }
     for (const s of this.shops) if (s.bot) this.botPlan(s); else if (this.away(s)) this.awayPlan(s);
   }
   startDay() {
@@ -649,7 +650,7 @@ class Host {
       const fxU = (s.fx || []).reduce((a, f) => a + f.u, 0);
       const cute = (s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0);
       const rb = this.rankPos ? (this.rankPos[s.id] === 1 ? -0.15 : this.rankPos[s.id] === live.length ? 0.2 : 0) : 0;
-      const u = (s.bot ? -0.5 : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.25 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1)
+      const u = (s.bot ? -0.5 : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.25 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + (this.day <= 2 ? 0.07 * Math.min(5, s.townLv || 0) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1)
         - 1.8 * sens * (s.price / mi.ref - 1) - 0.12 * s.queue;
       const e = Math.exp(clamp(u, -8, 8)); opts.push([s, e]); sum += e;
     }
@@ -1701,7 +1702,7 @@ function renderSheet() {
       <div style="text-align:center" class="note">${esc(s.shop)}・${DAYS}日間のもうけ ${yen(score(s))}${s.style ? '<br>' + esc(s.style[0]) : ''}</div>
       ${mineAw.length ? `<div style="text-align:center;font-size:16px;margin-top:4px">${mineAw.map(esc).join('　')} を受賞！</div>` : ''}
       <div class="note" style="text-align:center;margin-top:6px">レシピ${s.menus.length}品・飾り${(s.decor || []).length}個・コンボ${(s.combos || []).length}は<b>次の期に持ち越し</b>${meRec.seasons ? `<br>あなたの通算：${meRec.seasons}試合・優勝${meRec.wins || 0}回` : ''}</div>`);
-    if (G.townGot) html += W('街づくりの素材をもらった', `<div style="text-align:center;font-size:15px">${costTxt(G.townGot)}</div><div class="note" style="text-align:center">${esc(s.genre ? (GENRES.find(g => g.id === s.genre) || {}).name || '' : '')}のお店も、自分の街に建てられるようになった</div><button class="pbtn" onclick="openTown('game')">自分の街をひらく</button>`);
+    if (G.townGot) html += W('街づくりの素材をもらった', `<div style="text-align:center;font-size:15px">${costTxt(G.townGot)}</div>${G.townGot._msg ? `<div style="text-align:center;color:#e8692a">${esc(G.townGot._msg)}</div>` : ''}<div class="note" style="text-align:center">${esc(s.genre ? (GENRES.find(g => g.id === s.genre) || {}).name || '' : '')}のお店も、自分の街に建てられるようになった</div><button class="pbtn" onclick="openTown('game')">自分の街をひらく</button>`);
     if (st.mvp) html += W('この試合のMVP事件', `<div style="font-size:17px;text-align:center;line-height:1.5">${esc(st.mvp.text)}</div><div class="note" style="text-align:center">${st.mvp.day}日目・リアクション${st.mvp.n}個</div>`);
     html += `<div style="padding:0 10px"><button class="pbtn go" onclick="shareResult()">結果を画像にしてLINEでシェア</button></div>`;
     if (tm) html += W('みんなの結果', `<div style="text-align:center;font-size:36px">${tm.stage[2]}</div><div style="text-align:center;font-size:18px">商店街は「${esc(tm.stage[1])}」に！</div><div class="note" style="text-align:center">長いゴール「${STAGE_GOAL()}」まで あと${Math.max(0, STAGES.length - 1 - STAGES.findIndex(x => x[1] === tm.stage[1]))}段階。街は次の試合も続く</div><div class="note" style="text-align:center">第${tm.season}期・建てたもの ${tm.built.map(id => PROJECTS.find(x => x.id === id).icon).join('') || 'なし'}　来たお店 ${(tm.fac || []).map(id => FACILITIES.find(x => x.id === id).icon).join('') || 'なし'}<br>街は保存された。次は第${tm.season + 1}期から続き！</div>`);
