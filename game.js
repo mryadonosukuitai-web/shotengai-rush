@@ -732,7 +732,7 @@ class Host {
       if (s.queue > 0) {
         if (s.saleT > 0) s.saleT -= dt;
         if (s.bot && this.day >= 2 && s.saleDay !== this.day && this.t < DAY_SEC - 10 && s.stock > 12 && s.queue < 3 && Math.random() < dt / 15) this.act(s, {a:'sale'});
-        s.servP += (this.mode === 'boss' && s.id === this.bossId ? 1.35 : 1) * (GP(s.genre).fast ? 1.3 : 1) * (this.day === DAYS ? 1.3 : 1) * (0.7 + 0.1 * (s.reno - 1) + 0.15 * (s.eq || 0) + (s.temp === this.day ? 0.35 : 0) + s.staff.reduce((a, c) => a + 0.12 + 0.05 * c.spd, 0)) * dt;
+        s.servP += (this.mode === 'boss' && s.id === this.bossId ? 1.35 : 1) * (GP(s.genre).fast ? 1.12 : 1) * (this.day === DAYS ? 1.3 : 1) * (0.7 + 0.1 * (s.reno - 1) + 0.15 * (s.eq || 0) + (s.temp === this.day ? 0.35 : 0) + s.staff.reduce((a, c) => a + 0.12 + 0.05 * c.spd, 0)) * dt;
         while (s.servP >= 1 && s.queue > 0) { s.servP -= 1; s.queue--; this.sell(s); }
       } else s.servP = 0;
     }
@@ -746,7 +746,7 @@ class Host {
       const fxU = (s.fx || []).reduce((a, f) => a + f.u, 0);
       const cute = (s.decor || []).reduce((a, id) => a + (DECOR.find(x => x.id === id) || {cute:0}).cute, 0);
       const rb = this.rankPos ? (this.rankPos[s.id] === 1 ? -0.15 : this.rankPos[s.id] === live.length ? 0.2 : 0) : 0;
-      const u = (s.bot ? DF(this)[1] : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.33 : 0) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + (this.day <= 2 ? 0.07 * Math.min(5, s.townLv || 0) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + (this.trend && catOf(s.cur) === this.trend ? 0.2 : 0) + (modsAll(this).some(m => m.cat && m.cat === catOf(s.cur)) ? 0.25 : 0) + (this.surge && this.surge.id === 'tv' && this.surge.shop === s.id ? 1.6 : 0) + (this.mode === 'boss' && s.id === this.bossId ? 0.55 : 0) + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1) + 0.06 * Math.min(10, s.spon || 0)
+      const u = (s.bot ? DF(this)[1] : 0) + (s.joint ? -0.35 : 0) + (GP(s.genre).late ? (0.5 - this.t / DAY_SEC) * 0.8 : 0) + (GP(s.genre).spill ? 0.33 : 0) + (GP(s.genre).sp ? 0 : 0.28) + (GP(s.genre).steady ? Math.min(0.12, 0.02 * (this.day - 1)) : 0) + (this.day <= 2 ? 0.07 * Math.min(5, s.townLv || 0) : 0) + rb + fxU + 0.05 * Math.min(8, cute) + 0.12 * (s.combos || []).length + (this.trend && catOf(s.cur) === this.trend ? 0.2 : 0) + (modsAll(this).some(m => m.cat && m.cat === catOf(s.cur)) ? 0.25 : 0) + (this.surge && this.surge.id === 'tv' && this.surge.shop === s.id ? 1.6 : 0) + (this.mode === 'boss' && s.id === this.bossId ? 0.55 : 0) + 0.28 * (this.appeal(s) - 3) * qw + 1.4 * s.rep + 0.45 * s.ad + 0.2 * (s.reno - 1) + 0.06 * Math.min(10, s.spon || 0)
         - 1.8 * sens * (salePrice(s) / mi.ref - 1) - 0.12 * s.queue + (s.saleT > 0 ? 0.5 : 0);
       const e = Math.exp(clamp(u, -8, 8)); opts.push([s, e]); sum += e;
     }
@@ -1365,7 +1365,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'growup': { const g = GROW[m.lv] || GROW[1]; celebrate('ランクアップ！', '', `「${g[0]}」になった！ 店の壁に「${g[2]}」が飾られて、街のマップの店も変わったぜー`); break; }
     case 'full': G.full = m; G.epoch = m.ep || 0; break;
-    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; if (!G.st || G.st.ph === 'lobby' || G.st.ph === 'end') show('sWait'); if (!G.isHost) try { localStorage.setItem('shotengai_guest', JSON.stringify({code:G.code, at:Date.now()})); } catch (e) {} guardBack(); break;
+    case 'welcome': G.myShop = m.shopId; G.code = m.code || G.code; G.started = true; if (!G.st || G.st.ph === 'lobby' || G.st.ph === 'end') show('sWait'); if (!G.isHost) try { localStorage.setItem('shotengai_guest', JSON.stringify({code:G.code, at:Date.now(), name:G.name})); } catch (e) {} guardBack(); break;
     case 'deny': lmsg(m.text); $('#bJoin').disabled = false; break;
     case 's': onState(m); break;
     case 'news': addNews(m.text); break;
@@ -3024,7 +3024,7 @@ function frame(ts) {
   const saved = JSON.parse(localStorage.getItem('shotengai') || '{}');
   G.key = saved.key || (Math.random().toString(36).slice(2) + Date.now().toString(36));
   G.color = COLORS.includes(saved.color) ? saved.color : pick(COLORS);
-  $('#iName').value = saved.name || ''; $('#iShop').value = '';
+  $('#iName').value = ''; $('#iShop').value = '';
   const box = $('#colors');
   COLORS.forEach(c => {
     const s = document.createElement('div'); s.className = 'sw' + (c === G.color ? ' on' : ''); s.style.background = c;
@@ -3049,7 +3049,7 @@ function frame(ts) {
   // とちゅうで画面が戻ってしまった参加者は、自動で試合にもどす
   { let gs = null; try { gs = JSON.parse(localStorage.getItem('shotengai_guest')); } catch (e) {}
     const code = room ? room.toUpperCase().slice(0, 4) : '';
-    if (gs && Date.now() - gs.at < 90 * 60000 && (!code || code === gs.code) && !loadGame()) { $('#iCode').value = gs.code; lmsg('試合にもどってる…'); setTimeout(() => { if (!G.started) $('#bJoin').click(); }, 300); } }
+    if (gs && Date.now() - gs.at < 90 * 60000 && (!code || code === gs.code) && !loadGame()) { $('#iCode').value = gs.code; $('#iName').value = gs.name || saved.name || ''; lmsg('試合にもどってる…'); setTimeout(() => { if (!G.started) $('#bJoin').click(); }, 300); } }
   const ready = () => {
     G.name = $('#iName').value.trim().slice(0, 8);
     G.autoName = !$('#iShop').value.trim() || $('#iShop').value === G.autoShopV; G.shop = (G.autoName ? '' : $('#iShop').value.trim().slice(0, 10)) || (G.name ? autoShop(G.genre, G.name) : '');
