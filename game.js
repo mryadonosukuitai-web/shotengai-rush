@@ -1489,7 +1489,12 @@ function restoreHost(data) {
   return H;
 }
 addEventListener('pagehide', saveGame);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveGame(); G.hostHiddenAt = Date.now(); } else { keepAwake(); if (G.isHost && G.hostHiddenAt && Date.now() - G.hostHiddenAt > 4000 && G.host && G.host.phase !== 'lobby' && G.host.phase !== 'end') toast('おかえり！ あなたの画面が裏にある間、みんなの試合が止まってた。試合中はこの画面を開いたままにしてね'); G.hostHiddenAt = 0; } });
+// 試合中は画面を消さない（スマホが眠ると、ホストならみんなの試合が止まる）
+document.addEventListener('click', () => keepAwake());
+async function keepAwake() {
+  try { if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || !G.started) return; if (G.wake && !G.wake.released) return; G.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
 function startHost(fixedCode, resume, tries = 0, ep = 0, takeover = false) {
   guardBack();
   const code = fixedCode || makeCode();
@@ -1574,7 +1579,7 @@ setInterval(() => {
   const lost = Date.now() - G.hostLost;
   const order = succOrder(), i = order.indexOf(G.key);
   const left = Math.max(0, Math.ceil((30000 - lost) / 1000));
-  $('#msgbar').textContent = left > 0 ? `ホストが落ちた！ 待ってる…あと${left}秒で、だれかのスマホが引き継ぐ` : 'ホストを引き継ぎ中…そのまま待ってて';
+  $('#msgbar').textContent = left > 0 ? `部屋を作った人のスマホが止まってるみたい。待ってる…（あと${left}秒で、だれかのスマホが引き継ぐ）` : '部屋を引き継ぎ中…そのまま待ってて';
   if (G.full && i >= 0 && lost >= 30000 + i * 15000) { takeOver(); return; }
   if (!G.joinTry || Date.now() - G.joinTry > 3000) { G.joinTry = Date.now(); connectHost(G.code, G.epoch || 0); connectHost(G.code, (G.epoch || 0) + 1); }
 }, 1000);
@@ -1664,7 +1669,7 @@ function onState(st) {
   if (!G.started) return;
   if (st.ph === 'lobby') { show('sWait'); renderWait(); closeSheet(); }
   else {
-    show('game');
+    show('game'); if (!G.wake || G.wake.released) keepAwake();
     animDiff(prev, st);
     if (typeof mapAnim === 'function') mapAnim(prev, st);
     renderViewBar();
@@ -2331,6 +2336,7 @@ function renderSheet() {
       html += perkHTML(s, st);
       html += betHTML(s, st);
       html += W('あしたの作戦', `<div>予想のお客 <b>約${cust}人</b>${fin ? '（大勝負デーで1.5倍）' : ''}${st.nev && st.nev.lam && st.nev.lam !== 1 ? `（${esc(st.nev.name)}で${st.nev.lam > 1 ? '+' : ''}${Math.round((st.nev.lam - 1) * 100)}%）` : ''}${expSeasons() < 1 ? '' : `・いまの人手でさばけるのは約${cap}人`}</div>${lost > 0 ? `<div class="neg">このままだと約${lost}人が帰りそう（約−${yen(lost * mg)}）</div><div class="note" style="margin-top:2px">バイト1人なら約21人さばける（¥3,000）・スタッフを雇うと約18人（日給${yen(s.cands && s.cands[0] ? s.cands[0].wage : 2500)}）・まとめ会計は押すたび3人${fin ? '（あしたはゲージ2倍速）' : ''}</div>` : '<div class="pos">いまの人手でさばけそう</div>'}<div class="note">仕込みのおすすめ：約${Math.round(Math.min(cust, cap + 10) * 1.05)}個（いま${s.stock}個）</div>`); }
+    if (st.day === 0 && G.isHost && st.shops.some(x => !x.bot && x.id !== s.id)) html += W('部屋を作った人へ', '<div class="note" style="margin:0">この試合は、あなたのスマホで動いている。<b>試合中はこの画面を開いたままにしてね</b>（ほかのアプリに切りかえたり画面を消したりすると、みんなの試合が止まる）。画面は自動で消えないようにしてある</div>');
     if (st.day === 0 && st.mode && st.mode !== 'ffa') { const mine = st.shops.find(x => x.id === G.myShop) || {}; html += W(`遊び方：${MODES[st.mode][0]}`, `<div>${esc(MODES[st.mode][1])}</div><div class="note">${st.mode === 'team' ? `あなたは <b style="color:${TEAM_C[mine.team || 0]}">${TEAM_N[mine.team || 0]}</b>。仲間には差し入れ・わけるで助け合おう` : mine.id === st.bossId ? 'あなたが<b>ボス</b>。お客を集める力が強いけど、商店街への出資と飾りはできない。1人で4店に勝て' : '商店街みんなで<b>ボス</b>（駅前の大型チェーン）に勝とう。客引きやうわさはボスに使おう'}</div>`); }
     if (st.day === 0 && !NOV() && (st.mods || []).length) html += W('今期のルール（この試合だけ）', modsAll(st).map(m => `<div style="margin:2px 0"><b>${esc(m.name)}</b>：<span class="note">${esc(m.text)}</span></div>`).join(''));
     { const M = st.nmkt; if (M && st.day < DAYS && !(NOV() && st.day < 2)) { const lo = ING.filter(g => M[g[0]] < 1).map(g => g[1]), hi = ING.filter(g => M[g[0]] > 1).map(g => g[1]); html += W(`${st.day === 0 ? '今日' : 'あした'}の材料の相場`, `<div class="note" style="margin:0">安い：<b style="color:#2f8a3a">${lo.join('・')}</b>（3割引き）　高い：<b style="color:#c0392b">${hi.join('・')}</b>（3割5分増し）${M._sp !== 1 ? `<br>特別メニューの材料：${M._sp < 1 ? '安い' : '高い'}` : ''}</div>`); } }
