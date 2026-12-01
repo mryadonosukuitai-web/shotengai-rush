@@ -1881,7 +1881,10 @@ function voiceFor(T, g, st, ratio) {
 }
 function sayPool() { return HYPE.ok.concat(HYPE[viewGenre()] || []); }
 const SAY_PRICEY = ['高っ！財布が逮捕されてるw', '値段にブッチギレ〜〜！！', 'わり！財布が仮眠してた！'];
-function freeLook() { const used = new Set(agents.map(a => a.img)); const free = []; for (let i = 1; i <= 8; i++) if (!used.has('c' + i)) free.push('c' + i); return free.length ? pick(free) : 'c' + rnd(1, 8); }
+const NLOOK = 16;
+// 客層ごとの見た目（観光客なら観光客っぽい人が来る）
+const LOOKS = {'部活帰りの学生':['c7', 'c8', 'c15', 'c1'], '終電ブッチ会社員':['c4', 'c11', 'c2'], '運動会ガチ勢の家族':['c5', 'c12', 'c13'], 'オウム貝で来た観光客':['c9', 'c3'], '仮眠明けのおばあちゃん':['c6', 'c10'], 'ノリ全開':['c16', 'c2'], 'エンチャント済みカップル':['c14', 'c3', 'c1']};
+function freeLook(ty) { const used = new Set(agents.map(a => a.img)); const pool = ty && LOOKS[ty.k] ? LOOKS[ty.k] : []; const fp = pool.filter(c => !used.has(c)); if (fp.length) return pick(fp); if (pool.length) return pick(pool); const free = []; for (let i = 1; i <= NLOOK; i++) if (!used.has('c' + i)) free.push('c' + i); return free.length ? pick(free) : 'c' + rnd(1, NLOOK); }
 const CTYPES = [
   {k:'部活帰りの学生', hon:'くん', bud:0.85, like:['パン', 'スイーツ', 'お楽しみ'], c5:['安くてうまい！', 'また友だちと来る'], c3:['ふつうにうまい'], c1:['学生には高い…']},
   {k:'終電ブッチ会社員', hon:'さん', bud:1.1, like:['食事'], c5:['昼休みの楽しみができた', 'これは通う'], c3:['まあまあかな'], c1:['この値段ならほかに行く']},
@@ -1908,8 +1911,11 @@ function showCust(a) {
   el.classList.add('on'); clearTimeout(G.custT); G.custT = setTimeout(() => el.classList.remove('on'), 4500);
 }
 function newAgent() {
+  const a = mkAgent(); a.img = freeLook(a.ty); return a;
+}
+function mkAgent() {
   return {x:doorOut()[0], y:doorOut()[1] + (Math.random() - 0.5) * 0.4, st:'enter', path:[doorIn()], seed:Math.random() * 10,
-    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), long:Math.random() < 0.4, img:freeLook(), t:0, seat:null, ty:pick(CTYPES), nm:pick(CNAMES)};
+    cloth:pick(CLOTH), skin:pick(SKIN), hair:pick(HAIR), long:Math.random() < 0.4, img:null, t:0, seat:null, ty:pick(CTYPES), nm:pick(CNAMES)};
 }
 function say(a, text, sec = 1.8) { if (bubbles.some(b => b.t > 0 && b.text === text)) text = pick(sayPool().filter(t => !bubbles.some(b => b.t > 0 && b.text === t))) || text; bubbles.push({a, text, t:sec}); }
 function leave(a, text) { if (a.seat) { seatTaken.delete(a.seat.join()); a.seat = null; } a.st = 'leave'; a.path = [doorIn(), doorOut()]; if (text) say(a, text, 1.6); }
@@ -1924,7 +1930,7 @@ function animDiff(prev, st) {
   if (nCust > 0) SND.play('bell', 0, 0.5);
   for (let k = 0; k < Math.min(4, nSold); k++) SND.play('coin', k * 0.12, 0.05);
   if (nStock > 0) SND.play('soldout', 0, 1.5);
-  for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < (ART.ready ? 6 : 16)) agents.push(newAgent());
+  for (let k = 0; k < nCust - Math.max(0, nLostQ); k++) if (agents.length < (ART.ready ? 9 : 16)) agents.push(newAgent());
   for (let k = 0; k < Math.min(2, nLostQ); k++) { const a = newAgent(); a.st = 'peek'; a.path = [doorIn()]; agents.push(a); }
   const queued = () => agents.filter(a => a.st === 'queue' || a.st === 'enter');
   for (let k = 0; k < nSold; k++) {
@@ -2204,7 +2210,7 @@ function drawOverlays(dt, s, st, open, pc, door, soldAt, priceAt) {
 }
 // ===== ChatGPTで描いた素材を使う描画 =====
 // 動きのコマがあるお客（歩く4コマ・食べる2コマ・喜ぶ・手をふる）
-const FRAMES = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']), FR_NAMES = ['w0', 'w1', 'w2', 'w3', 'eat0', 'eat1', 'joy', 'wave'];
+const FRAMES = new Set(Array.from({length:16}, (_, i) => 'c' + (i + 1))), FR_NAMES = ['w0', 'w1', 'w2', 'w3', 'eat0', 'eat1', 'joy', 'wave'];
 const ART = {ready:false, img:{}};
 function makeGold() {
   for (const g in GOLD) { const b = ART.img[GOLD[g].base]; if (!b) continue; const c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight; const x = c.getContext('2d');
@@ -2218,7 +2224,7 @@ function makeGold() {
   const names = ['map_base.jpg', 'b_shut1.png', 'b_shut2.png', 'b_bakery.png', 'b_cafe.png', 'b_ramen.png', 'b_korean.png', 'b_wagashi.png', 'b_veg.png', 'b_book.png', 'b_bath.png', 'b_game.png', 'b_flower.png', 'b_sauna.png', 'b_takoyaki.png', 'b_izakaya.png', 'b_dagashi.png', 'b_record.png', 'b_salon.png', 'b_laundry.png', 'b_onsen.png',
     ...[...FRAMES].flatMap(c => FR_NAMES.map(f => c + '_' + f + '.png')),
     ...DECOR.filter(x => !x.gold).map(x => x.id + '.png'), ...Object.keys(RECIPES).map(k => 'f_' + k.replace('+', '_') + '.png'), 'f_fail.png', ...['shop', 'friends', 'town', 'menu', 'staff', 'bank'].map(k => 'i_' + k + '.png'), 'm_yagura.png', 'm_takoyaki.png', 'm_statue.png', 'm_arch.png', 'g_cafe_counter.png', 'g_cafe_shelf.png', 'g_cafe_poster.png', 'g_cafe_table.png', 'g_ramen_counter.png', 'g_ramen_shelf.png', 'g_ramen_sign.png', 'g_ramen_stool.png', 'g_korean_table.png', 'g_korean_jars.png', 'g_korean_neon.png', 'g_korean_stool.png', 'g_onsen_bath.png', 'g_onsen_bandai.png', 'g_onsen_milk.png', 'g_sauna_stove.png', 'g_sauna_bench.png', 'g_sauna_cold.png', 'g_tako_stall.png', 'g_iza_grill.png', 'g_iza_shelf.png', 'g_iza_lantern.png', 'g_dag_shelf.png', 'g_dag_gacha.png', 'g_rec_shelf.png', 'g_rec_player.png', 'g_rec_poster.png', 'g_salon_chair.png', 'g_salon_shampoo.png', 'g_salon_pole.png', 'g_laundry_washer.png', 'g_towel_shelf.png', 'x_deck.png', 'x_stairs.png', 'x_parasol.png', 'x_garden.png', 'p_lantern.png', 'p_stage.png', 'p_parking.png', 'p_gate.png', 'p_tourist.png', 'p_fountain.png', 'room_bg.jpg', 'oven.png', 'showcase.png', 'shelf.png', 'register.png', 'table.png', 'stool.png', 'plant.png', 'lamp.png', 'cake.png',
-    'c1.png', 'c2.png', 'c3.png', 'c4.png', 'c5.png', 'c6.png', 'c7.png', 'c8.png', 's1.png', 's2.png', 's3.png', 's4.png'];
+    ...Array.from({length:16}, (_, i) => 'c' + (i + 1) + '.png'), 's1.png', 's2.png', 's3.png', 's4.png'];
   let left = names.length;
   for (const n of names) {
     const im = new Image();
@@ -2446,7 +2452,7 @@ function mapAnim(prev, st) {
     const n = Math.min(2, s.d.cust - p.d.cust);
     const cap = 4 + Math.floor((st.act || 0) / 8);
     for (let k = 0; k < n; k++) if (mapWalkers.filter(a => a.st === 'shop').length < cap) {
-      const a = {x:MAP.entrance[0] + (Math.random() - 0.5) * 60, y:MAP.entrance[1], img:'c' + rnd(1, 8), path:[pick(MAP.walk), lotDoor(PLAYER_LOTS[pi])], st:'shop', seed:Math.random() * 10};
+      const a = {x:MAP.entrance[0] + (Math.random() - 0.5) * 60, y:MAP.entrance[1], img:'c' + rnd(1, NLOOK), path:[pick(MAP.walk), lotDoor(PLAYER_LOTS[pi])], st:'shop', seed:Math.random() * 10};
       mapWalkers.push(a);
     }
   });
@@ -2454,7 +2460,7 @@ function mapAnim(prev, st) {
 function mapCrowd(st) {
   const want = Math.min(26, 1 + Math.floor((st.act || 0) / 6));
   let wanderers = mapWalkers.filter(a => a.st === 'wander').length;
-  while (wanderers < want) { const p = pick(MAP.walk); mapWalkers.push({x:p[0], y:p[1], img:'c' + rnd(1, 8), path:[pick(MAP.walk)], st:'wander', seed:Math.random() * 10, tour:(st.street.built.includes('tourist') && Math.random() < 0.35)}); wanderers++; }
+  while (wanderers < want) { const p = pick(MAP.walk); mapWalkers.push({x:p[0], y:p[1], img:'c' + rnd(1, NLOOK), path:[pick(MAP.walk)], st:'wander', seed:Math.random() * 10, tour:(st.street.built.includes('tourist') && Math.random() < 0.35)}); wanderers++; }
 }
 // ===== 光と時間（昼→夕方→夜）と、街の小さな動き =====
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
