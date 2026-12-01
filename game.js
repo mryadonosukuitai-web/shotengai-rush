@@ -3017,6 +3017,12 @@ function frame(ts) {
         probeSuccessor(sv.code, sv.ep || 0, (c, peer) => { G.epoch = sv.ep || 0; demoteToClient(c, peer); }, (c, peer) => { try { if (peer && peer !== G.peer) peer.destroy(); } catch (e) {} G.peer = null; G.started = true; startHost(sv.code, sv, 0, sv.ep || 0); }); };
       $('#bDrop').onclick = () => { if (confirm('とちゅうの試合を消す？')) { localStorage.removeItem(GAME_KEY); box.remove(); } };
       if (room === sv.code) lmsg('とちゅうの試合がある。上の「続きから」を押してね'); } }
+  $('#bLeave').onclick = () => {
+    if (!confirm(G.isHost ? '部屋を閉じてホームにもどる？（入っている友だちも外れる）' : '部屋から出てホームにもどる？')) return;
+    try { if (G.isHost) { G.isHost = false; stopStepper(); localStorage.removeItem(GAME_KEY); } } catch (e) {}
+    try { G.peer && G.peer.destroy(); } catch (e) {}
+    location.href = location.pathname;
+  };
   $('#bJoin').onclick = () => {
     const code = $('#iCode').value.trim().toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) { lmsg('コードは4文字のアルファベット'); return; }

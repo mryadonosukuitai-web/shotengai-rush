@@ -14,7 +14,7 @@
 html,body{margin:0;height:100%;background:var(--sage);color:var(--ink);font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;font-weight:500;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 body{display:flex;justify-content:center;background:var(--sage) repeating-linear-gradient(45deg,transparent 0 14px,#d5e0c2 14px 16px)}
 #app{width:100%;max-width:480px;min-height:100%;position:relative;padding-bottom:env(safe-area-inset-bottom)}
-#sLobby{position:relative}
+#sLobby,#sWait{position:relative}
 .screen{display:none}.screen.on{display:block}
 /* ウィンドウとボタン */
 .win{background:var(--cream);border:3px solid var(--brown);border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.18);margin:10px 10px 0;overflow:hidden}
@@ -474,7 +474,7 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 
   <!-- 待合室 -->
   <div class="screen" id="sWait">
-    <div class="logo"><div class="t">待合室</div></div>
+    <div class="logo"><div class="t">待合室</div></div><button class="sndbtn" id="bLeave" style="position:absolute;top:10px;left:10px;font-size:13px;padding:4px 10px">◀ ホーム</button>
     <div class="win"><div class="ttl">部屋コード</div><div class="bd"><div class="code" id="wCode"></div>
       <button class="pbtn" id="bShare">友だちを招待（LINEなど）</button></div></div>
     <div class="win"><div class="ttl">ルール（30秒で読める）</div><div class="bd" id="wRules"></div></div>
@@ -510,6 +510,6 @@ input{border-radius:0 !important;border-style:solid !important;border-width:3px 
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sound.js?v=2"></script>
-<script src="game.js?v=169"></script>
+<script src="game.js?v=170"></script>
 </body>
 </html>
