@@ -1990,6 +1990,15 @@ function nextHint(s, st) {
   return `<div class="nexthint"><b>いまやるといいこと</b>${m}</div>`;
 }
 // 2号店（共同経営）のパネル
+// 事件のナレーション（友だちの「ヘッダー→と思った次の瞬間→皆さんも気をつけて」の型）
+function narrate(head, day) {
+  const T = [['さむがり様', 'さむがり様'], ['宝くじ', '拾った宝くじ'], ['福引', '福引'], ['逆バズ', '炎上'], ['大食い団', '大食い団'], ['競り', '競り'], ['運だめし', '運だめし'], ['品切れ', '品切れ'], ['行列', '行列'], ['うわさ', 'うわさ'], ['客引き', '客引き'], ['売上勝負', '売上勝負'], ['合戦', '合戦'], ['差し入れ', '差し入れ'], ['2号店', '2号店']].find(([k]) => (head || '').includes(k));
+  const t = T ? T[1] : '商店街';
+  let h = 0; for (const c of (head || '') + day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const tops = ['商店街に激震！？w', '本当に実在した！？w', '衝撃の展開！？w', 'おいwやりすぎw', '世界の謎シリーズ！ そこに一体何がある！？', 'あの大物もびっくり！？w', 'と思った次の瞬間、、なんと'];
+  const ends = [`皆さんも${t}には充分気をつけてくださいね。`, `どの商店街にも、ミスター${t}は居るようですね。`, '分かった人はぜひコメント欄で教えてほしい', '言ってることは間違ってないが、やってるとこを間違えたみたいだ', `${t}は良いが、${t}落としには気をつけたいものですね。`, 'ただし、ブッチギレすぎ注意です。'];
+  return {top:tops[h % tops.length], end:ends[(h >> 4) % ends.length]};
+}
 // 夜の運だめし
 function betHTML(s, st) {
   if (st.ph !== 'report' || s.bankrupt || st.day < 2) return '';
@@ -2263,13 +2272,13 @@ function renderSheet() {
       html += W(`順位（もうけの合計）`, rows + gap + (st.day <= 1 ? `<div class="note" style="text-align:center">1日目は仕込み代と家賃（¥2,000）で、みんなマイナスになりやすい。2日目から取り返す</div>` : st.day >= 3 ? `<div class="note" style="text-align:center">まちづくりへの出資は、もうけから引かない</div>` : ''), 'sb');
       const fold = expSeasons() < 1; html += '<!--FOLD-->';
       if (st.events && st.events.length) {
-        const PRI = ['合戦に勝った', '大成功', '間に合わなかった', '銅メダル', '逃げた', 'バレた', '売上勝負', '客引き', '助っ人', 'うわさ', '品切れ', '初発見', '合戦は負け', '応援', '行列', '売上No.1', '差し入れ', '限定の飾り'];
+        const PRI = ['さむがり様', '宝くじ', '伝説ののれん', '大食い団', '競り', '運だめし', '合戦に勝った', '大成功', '間に合わなかった', '銅メダル', '逃げた', 'バレた', '売上勝負', '客引き', '助っ人', 'うわさ', '品切れ', '初発見', '合戦は負け', '応援', '行列', '売上No.1', '差し入れ', '限定の飾り'];
         const uniq = [...new Set(st.events)];
         const rankE = e => { const i = PRI.findIndex(k => e.includes(k)); return i < 0 ? 99 : i; };
         const sorted = uniq.slice().sort((a, b) => rankE(a) - rankE(b));
         const head = sorted[0], hi = st.events.indexOf(head);
         const rest = sorted.slice(1).filter(e => !(e.includes('差し入れ') && sorted.filter(x => x.includes('差し入れ')).indexOf(e) > 0)).slice(0, 4);
-        html += W('今日のいちばんの事件', `<div style="font-size:18px;line-height:1.5;text-align:center;padding:4px 0">${esc(head)}</div><div style="display:flex;gap:8px;justify-content:center;margin-top:6px">${['わかる', 'ウケる', 'ずるい'].map(r => `<span onclick="toHost({t:'react',i:${hi},r:'${r}'})" style="border:3px solid #a8703f;border-radius:18px;padding:4px 12px;background:#fff;font-size:14px">${r} <b>${(st.reacts || {})[hi + r] || ''}</b></span>`).join('')}</div>` + (rest.length ? `<div class="note" style="margin-top:8px">ほかにも：<br>${rest.map(esc).join('<br>')}</div>` : ''));
+        const NR = narrate(head, st.day); html += W('今日のいちばんの事件', `<div class="nrtop">${esc(NR.top)}</div><div style="font-size:18px;line-height:1.5;text-align:center;padding:4px 0">${esc(head)}</div><div class="nrend">${esc(NR.end)}</div><div style="display:flex;gap:8px;justify-content:center;margin-top:6px">${['わかる', 'ウケる', 'ずるい'].map(r => `<span onclick="toHost({t:'react',i:${hi},r:'${r}'})" style="border:3px solid #a8703f;border-radius:18px;padding:4px 12px;background:#fff;font-size:14px">${r} <b>${(st.reacts || {})[hi + r] || ''}</b></span>`).join('')}</div>` + (rest.length ? `<div class="note" style="margin-top:8px">ほかにも：<br>${rest.map(esc).join('<br>')}</div>` : ''));
       }
       if (false) html += W('今日の事件（みんなで反応しよう）', st.events.map((e, i) => `<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed #a8703f">${esc(e)}<div style="display:flex;gap:6px;margin-top:3px">${['', '', ''].map(r => `<span onclick="toHost({t:'react',i:${i},r:'${r}'})" style="border:2px solid #a8703f;border-radius:14px;padding:1px 8px;background:#fff;font-size:13px">${r} ${(st.reacts || {})[i + r] || ''}</span>`).join('')}</div></div>`).join(''));
       if (st.gp) html += W('グルメグランプリ', st.gp.map((r, i) => `<div style="margin-top:6px">${i + 1}位 ${esc(r.shop)}「${esc(r.menu)}」${r.score}点${r.prize ? `　+${yen(r.prize)}` : ''}</div>`).join(''));
