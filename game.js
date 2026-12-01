@@ -1218,7 +1218,7 @@ function onState(st) {
     SND.hurry(st.ph === 'day' && st.tl <= 10);
   }
   if (G.started && st.ph !== lastPh && st.ph !== 'lobby') {
-    const m = st.ph === 'day' ? `${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? `${DAYS}日間おつかれさま！` : st.day === 0 ? '開店準備するぜー！ まず仕込みを買って、値段を決めるべー！' : `${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
+    const m = st.ph === 'day' ? `${st.day}日目、開店！ お客さんが来てるよ` : st.ph === 'end' ? `${DAYS}日間おつかれさま！` : st.day === 0 ? '開店準備するぜー！ 値段→仕込み→準備OKの順でいけるぜー！' : `${st.day}日目おしまい。決算を見て、あしたの準備をしよう`;
     $('#msgbar').textContent = m;
   }
   if (st.ph === 'day' && lastPh !== 'day') G.voices = [];
@@ -1345,8 +1345,9 @@ function renderGame() {
   if (G.locked(curTab)) curTab = 'shop';
   setHTML($('#tabs'), TABS.map(([k, i, n]) => G.locked(k) ? `<div class="tb" data-t="${k}" style="opacity:.45"><img class="ti" src="assets/i_${k === 'rival' ? 'town' : k}.png" alt="">${n}<br><span style="font-size:9px">${unlock[k]}日目〜</span></div>` : `<div class="tb ${k === curTab ? 'on' : ''}" data-t="${k}"><img class="ti" src="assets/i_${k === 'rival' ? 'town' : k}.png" alt="">${n}</div>`).join(''));
   if (st.ph === 'day' && (s.rushG || 0) >= 1 && !G.rushHint) { G.rushHint = true; toast('まとめ会計が使える：押すと行列のお客3人を一気に会計。友だちの店をのぞいて押すと、その店の会計を手伝える'); }
-  { const q = $('#quick'); const on = st.ph === 'day' && !G.peek && !s.bankrupt; q.classList.toggle('on', on); document.body.classList.toggle('quickpad', on);
-    if (on) setHTML(q, `<button style="flex:.6" data-q="pdown">−</button><div class="qp">${yen(s.price)}<small>仕込み${s.stock}個</small></div><button style="flex:.6" data-q="pup">＋</button><button style="flex:1" data-q="buy10">10個<br><small>${yen(s.unit * 10)}</small></button><button style="flex:1" data-q="buy30">30個<br><small>${yen(Math.round(s.unit * 27))}</small></button><button style="flex:1.1;${(s.rushG || 0) >= 1 ? 'background:#f08a3c;color:#fff' + ((s.queue || 0) > 0 ? ';animation:pulse 1s infinite' : '') : `background:linear-gradient(to top,#ffc78a ${Math.round((s.rushG || 0) * 100)}%,#eee3c8 ${Math.round((s.rushG || 0) * 100)}%)`}" data-q="rush">まとめ<br><small>${(s.rushG || 0) >= 1 ? '会計3人' : Math.round((s.rushG || 0) * 100) + '%'}</small></button>`); }
+  { const q = $('#quick'); const prep = st.ph === 'report' && st.day < DAYS; const on = (st.ph === 'day' || prep) && !G.peek && !s.bankrupt; q.classList.toggle('on', on); document.body.classList.toggle('quickpad', on);
+    if (on && prep) { const rd = (st.ready || []).includes(s.id); setHTML(q, `<button style="flex:.6" data-q="pdown">−</button><div class="qp">${yen(s.price)}<small>仕込み${s.stock}個</small></div><button style="flex:.6" data-q="pup">＋</button><button style="flex:1.3" data-q="rec">おすすめ<br><small>しこむ</small></button><button style="flex:1.3;background:#f08a3c;color:#fff" data-q="ready" ${rd ? 'disabled' : ''}>${rd ? '待ってる' : '準備OK'}<br><small>${rd ? '' : st.tl + '秒'}</small></button>`); }
+    else if (on) setHTML(q, `<button style="flex:.6" data-q="pdown">−</button><div class="qp">${yen(s.price)}<small>仕込み${s.stock}個</small></div><button style="flex:.6" data-q="pup">＋</button><button style="flex:1" data-q="buy10">10個<br><small>${yen(s.unit * 10)}</small></button><button style="flex:1" data-q="buy30">30個<br><small>${yen(Math.round(s.unit * 27))}</small></button><button style="flex:1.1;${(s.rushG || 0) >= 1 ? 'background:#f08a3c;color:#fff' + ((s.queue || 0) > 0 ? ';animation:pulse 1s infinite' : '') : `background:linear-gradient(to top,#ffc78a ${Math.round((s.rushG || 0) * 100)}%,#eee3c8 ${Math.round((s.rushG || 0) * 100)}%)`}" data-q="rush">まとめ<br><small>${(s.rushG || 0) >= 1 ? '会計3人' : Math.round((s.rushG || 0) * 100) + '%'}</small></button>`); }
   // 大口注文の進み具合（営業中ずっと上に出す）
   const O = st.order;
   if (O && st.ph === 'day' && !O.done) {
@@ -1371,13 +1372,12 @@ function renderGame() {
   else if (chOn) { const C = G.choice; const sec = Math.ceil((C.until - Date.now()) / 1000); const mg0 = Math.max(0, s.price - s.unit), ex0 = Math.max(0, 6 - s.staff.length * 2); const hint = C.k === 'group' ? `受けると+${yen(12 * mg0)}／行列が${ex0}人伸びて最大−${yen(ex0 * mg0)}・仕込み${s.stock}個${s.stock >= 12 ? '' : '（足りない！）'}` : C.k === 'sale' ? `いま仕込み${s.stock}個・きのう売れた${(s.hist[s.hist.length - 1] || {}).sold || 0}個` : C.k === 'jv' ? `いま手元${yen(s.cash)}。空き店舗に2号店を出して、売上が出たら毎日分け前が入る` : `いま${yen(s.price)} → ${yen(Math.max(50, Math.round(s.price * 0.9 / 50) * 50))}`; tut = `<div class="chq">${esc(C.q)} <span style="color:#fff36b">${sec}秒</span></div><div style="font-size:11px">${hint}</div><div class="grid2" style="margin-top:3px"><button class="pbtn" style="margin:0;padding:4px 0;font-size:13px" data-ch="1">${esc(C.a)}</button><button class="pbtn sub" style="margin:0;padding:4px 0;font-size:13px" data-ch="0">${esc(C.b)}</button></div><div class="prog" style="height:5px;margin-top:4px"><i style="width:${Math.max(0, (C.until - Date.now()) / 150)}%"></i></div>`; }
   else
   if (!G.tutDone && st.day <= 1 && (st.ph === 'day' || st.day === 0) && !s.bankrupt) {
-    if (!G.tutPrice && s.stock === 0) tut = '① 値段を決める：下の −／＋（目安のままでもOK）';
-    else if (s.stock === 0) tut = '② 仕込みを買う：「おすすめどおり しこむ」を押す';
+    if (s.stock === 0) tut = '② やること1／2：オレンジの「おすすめどおり しこんで準備OK」を押す（値段はそのままでOK）';
     else if (st.ph === 'day') { tut = '③ 開店！ 街のマップでお客が来るのを見よう'; if (!G.tutT) G.tutT = Date.now(); if (Date.now() - G.tutT > 7000) { G.tutDone = true; tut = ''; } }
-    else tut = '③ 下の「準備OK」を押す：全員OKで開店';
+    else tut = '③ やること2／2：「準備OK」を押す。全員そろうか時間が来たら開店';
   }
   G.tutStep = tut && !tut.startsWith('<button') ? (tut[0] === '①' ? 1 : tut[0] === '②' ? 2 : 3) : 0;
-  $('#tut').style.display = tut ? 'block' : 'none'; $('#tut').classList.toggle('top', !!tut); $('#tut').style.padding = tut.startsWith('<') ? '6px 8px' : ''; setHTML($('#tut'), tut);
+  $('#tut').style.display = tut ? 'block' : 'none'; $('#tut').classList.toggle('top', !!tut); $('#tut').style.padding = tut.startsWith('<') ? '6px 8px' : ''; setHTML($('#tut'), tut.replace(/^[①②③] /, ''));
   if (G.tutStep && G.tutStep < 3 && curTab !== 'shop') curTab = 'shop';
   const pk = G.peek && st.shops.find(x => x.id === G.peek);
   $('#tabs').style.display = pk ? 'none' : ''; setHTML($('#panel'), pk ? peekHTML(pk, s, st) : (G.tutStep ? '' : tabHelpHTML(curTab)) + (curTab === 'shop' ? (G.tutStep ? '' : nextHint(s, st)) + readyHTML(s, st) : '') + panelHTML(curTab, s, st));
@@ -1391,6 +1391,7 @@ const TAB_HELP = {shop:'値段と仕込みを決める、いちばん大事な�
 function seenTab(k) { try { return (JSON.parse(localStorage.getItem('shotengai_seen') || '{}'))[k]; } catch (e) { return false; } }
 function markTab(k) { try { const o = JSON.parse(localStorage.getItem('shotengai_seen') || '{}'); o[k] = 1; localStorage.setItem('shotengai_seen', JSON.stringify(o)); } catch (e) {} renderGame(); }
 function tabHelpHTML(k) {
+  if (k === 'shop') return '';
   const t = TAB_HELP[k]; if (!t) return '';
   const n = (TABS.find(x => x[0] === k) || [])[2] || '';
   if (!seenTab(k) || G.helpOpen === k) return `<div class="tabhelp"><b>「${n}」タブって？</b>${t}<button onclick="G.helpOpen=null;markTab('${k}')">わかった</button></div>`;
@@ -1406,9 +1407,11 @@ function recStock(s, st) {
   return {cust, rec, need:Math.max(0, rec - s.stock)};
 }
 function buyRec() { const s = me(), st = G.st; if (!s || !st) return; let n = recStock(s, st).need; G.tutPrice = true; while (n > 0) { const k = n >= 25 ? 30 : 10; toHost({t:'act', a:'buy', n:k}); n -= k; } }
+function quickReady() { buyRec(); setTimeout(() => toHost({t:'ready'}), 400); }
 function readyHTML(s, st) {
   if (st.ph !== 'report' || s.bankrupt || st.day >= DAYS) return '';
   const done = (st.ready || []).includes(s.id);
+  const need = recStock(s, st).need; if (!done && need > 0) return `<button class="pbtn go ${s.stock === 0 ? 'pulse' : ''}" style="margin:0 0 8px" onclick="quickReady()">おすすめどおり しこんで準備OK<small>${s.stock === 0 ? '仕込みが0個だと1個も売れない。値段はそのままでOK' : `あと${need}個しこんでから準備OK`}</small></button>${s.stock ? `<button class="pbtn sub" style="margin:-2px 0 8px;padding:4px" onclick="toHost({t:'ready'})">このまま準備OK<small>いまの仕込み${s.stock}個で開店</small></button>` : ''}`;
   return `<button class="pbtn go ${G.tutStep === 3 ? 'pulse' : ''}" style="margin:0 0 8px" ${done ? 'disabled' : ''} onclick="toHost({t:'ready'})">${done ? '○ 準備OK（みんなを待ってる）' : `準備OK（${st.day === 0 ? '1日目を開店' : 'あしたへ'}）`}<small>${done ? '' : `全員OKか、あと${st.tl}秒で開店`}</small></button>`;
 }
 function recHTML(s, st) {
@@ -1480,10 +1483,10 @@ function panelHTML(tab, s, st) {
       ${recHTML(s, st)}<div class="grid2 qdup" style="margin-top:6px">
         <button class="pbtn" data-a="buy10">10個しこむ<small>${yen(unit * 10)}</small></button>
         <button class="pbtn" data-a="buy30">30個しこむ<small>${yen(Math.round(unit * 27))}（1割引）</small></button></div>
-      <div class="grid2" style="margin-top:8px">
+      ${(loadMe().seasons || 0) < 1 && st.day <= 1 ? '<div class="note" style="margin-top:8px">チラシ広告・店を広げる・飾りは2日目から出てくる</div>' : `<div class="grid2" style="margin-top:8px">
         <button class="pbtn sub" data-a="ad">チラシ広告<small>${yen(AD_COST)}・今日あと${3 - s.ad}回</small></button>
         <button class="pbtn sub" data-a="reno">店を広げる<small>${s.reno >= 5 ? 'これ以上は広げられない' : `${yen(s.reno === 1 ? 5000 : 10000 * s.reno)}→席が増えて速くさばける`}</small></button></div>
-      <button class="pbtn" data-a="decorsheet" style="background:#ffd1dc">お店を飾る<small>飾ったものは次の期にも残る（いま${(s.decor || []).length}個）</small></button>
+      <button class="pbtn" data-a="decorsheet" style="background:#ffd1dc">お店を飾る<small>飾ったものは次の期にも残る（いま${(s.decor || []).length}個）</small></button>`}
       ${s.fxU ? `<div class="note" style="margin-top:6px;color:${s.fxU > 0 ? '#2f8a3a' : '#e05a4f'}">${s.fxU > 0 ? '客引きが効いてる！' : 'ほかの店に客引きされてる…'}</div>` : ''}${jvHTML(s, st)}`;
     case 'menu': return (s.dev
         ? `<div class="mcard on"><div class="e bowl" style="font-size:28px"></div><div class="r"><b>開発中…</b><div class="prog"><i style="width:${Math.round((1 - s.dev.t / DEV_SEC) * 100)}%"></i></div></div></div>`
@@ -1587,7 +1590,7 @@ $('#room').addEventListener('click', e => {
   const [lx, ly] = mp(MAP.lots[PLAYER_LOTS[i]]);
   if (Math.abs(x - lx) < 22 && y > ly - 50 && y < ly + 12) setView('shop');
 });
-$('#quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const m = {pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, rush:{a:'rush'}}[b.dataset.q]; if (m) { G.tutPrice = true; toHost(Object.assign({t:'act'}, m)); } });
+$('#quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; if (b.dataset.q === 'rec') { buyRec(); return; } if (b.dataset.q === 'ready') { const s = me(); if (s && recStock(s, G.st).need > 0) quickReady(); else toHost({t:'ready'}); return; } const m = {pdown:{a:'price', d:-1}, pup:{a:'price', d:1}, buy10:{a:'buy', n:10}, buy30:{a:'buy', n:30}, rush:{a:'rush'}}[b.dataset.q]; if (m) { G.tutPrice = true; toHost(Object.assign({t:'act'}, m)); } });
 $('#dayl').addEventListener('click', () => { const st = G.st; if (st) toast(`${DAYS}日勝負：いちばんもうけた店が優勝。${st.day ? `いま${st.day}日目、あと${DAYS - st.day}日` : 'もうすぐ1日目'}`); });
 $('#hudRow2').addEventListener('click', e => { if (e.target.closest('#evline')) { const st = G.st, ev = st && (st.ph === 'day' ? st.ev : st.nev); if (ev) toast(`${ev.name}：${ev.text}`); return; } toast('人気：高いほどお客が来る。おいしくて安いと上がって、品切れや行列で帰らせると下がる'); });
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tb'); if (!t) return; if (G.locked && G.locked(t.dataset.t)) return toast('もう少し日がたつと使えるぜー！'); curTab = t.dataset.t; renderGame(); });
@@ -1658,6 +1661,7 @@ function renderSheet() {
       const myI = rk.findIndex(x => x.id === s.id);
       const gap = myI > 0 ? `<div class="note" style="text-align:center;margin-top:4px">1つ上の${esc(rk[myI - 1].shop)}まで あと <b>${yen(score(rk[myI - 1]) - score(s))}</b></div>` : `<div class="note" style="text-align:center;margin-top:4px">いま1位！ 2位とは ${yen(score(s) - (rk[1] ? score(rk[1]) : 0))}差</div>`;
       html += W(`${st.day}日目までの順位（もうけの合計）`, rows + gap + (st.day <= 1 ? `<div class="note" style="text-align:center">1日目は仕込み代と家賃（¥2,000）で、みんなマイナスになりやすい。2日目から取り返す</div>` : st.day >= 3 ? `<div class="note" style="text-align:center">まちづくりへの出資は、もうけから引かない</div>` : ''));
+      const fold = (loadMe().seasons || 0) < 1; html += '<!--FOLD-->';
       if (st.events && st.events.length) {
         const PRI = ['合戦に勝った', '大成功', '間に合わなかった', '銅メダル', '逃げた', 'バレた', '売上勝負', '客引き', '助っ人', 'うわさ', '品切れ', '初発見', '合戦は負け', '応援', '行列', '売上No.1', '差し入れ', '限定の飾り'];
         const uniq = [...new Set(st.events)];
@@ -1680,14 +1684,15 @@ function renderSheet() {
       if (h) html += W(h.best ? '売上の自己ベスト更新！' : 'あなたのお店', `${(() => { const H = s.hist.slice(-8), mx = Math.max(1, ...H.map(x => x.rev)); return `<div class="bars">${H.map(x => `<div><em>${x.rev >= 10000 ? Math.round(x.rev / 1000) + '千' : x.rev}</em><i style="height:${Math.max(3, Math.round(x.rev / mx * 40))}px;${x.best ? 'background:#f08a3c' : ''}"></i><small>${x.day}日</small></div>`).join('')}</div>`; })()}<div style="font-size:17px">売上 ${yen(h.rev)}　もうけ <span class="${h.net < 0 ? 'neg' : 'pos'}">${yen(h.net)}</span></div><div class="note">お客${h.cust}人・売れた${h.sold}個${h.lostStock ? `・<span class="neg">品切れで${h.lostStock}人逃した</span>` : ''}${h.lostQueue ? `・<span class="neg">行列で${h.lostQueue}人帰った</span>` : ''}${h.jv ? `<br>2号店の分け前 <b class="${h.jv < 0 ? 'neg' : 'pos'}">${h.jv > 0 ? '+' : ''}${yen(h.jv)}</b>` : ''}<br>くわしい決算は「お金」タブで見られる</div>${h.rev ? (() => { const r0 = Math.round(h.cogs / h.rev * 100), r = Math.round((h.cogs + h.waste) / h.rev * 100); return `<div style="margin-top:4px">原価率 <b>${r}%</b>（${r > 35 ? '高すぎ' : r < 25 ? '低め' : 'ちょうどいい'}・目安30%）${r > r0 ? `<br><span class="note">売れた分だけなら${r0}%。捨てた${h.wasteN}個で${r - r0}%上がった</span>` : ''}</div>`; })() : ''}`);
       if (s.tips.length) { const t = s.tips[0]; html += W('ひとこと', `<div style="font-size:14px">${esc(t.t.split('。')[0])}。</div><div class="note">（${esc(t.k)}）</div>`); }
       { const sg = stageOf2(st.act); html += W(`${sg.cur[2]} 商店街：${sg.cur[1]}`, `<div class="prog"><i style="width:${sg.next ? Math.round((st.act - sg.cur[0]) / (sg.next[0] - sg.cur[0]) * 100) : 100}%"></i></div><div class="note">${sg.next ? `次は「${sg.next[1]}」` : '最高ランク！'}・まちづくりタブでみんなで出資</div>`); }
+      { const [a0, a1] = html.split('<!--FOLD-->'); html = fold && a1 ? a0 + `<details class="fold" ${G.foldOpen ? 'open' : ''} ontoggle="G.foldOpen=this.open"><summary>くわしく見る（事件・お客の声・お店の記録）</summary>${a1}</details>` : a0 + (a1 || ''); }
     }
     if (st.day === DAYS - 1) { const lead = [...st.shops].sort((a, b) => score(b) - score(a))[0]; if (lead) html += W('あしたは最終日・大勝負デー', `<div class="note">お客1.5倍・グランプリ賞金3倍。<br><b>包囲網</b>：1位の${esc(lead.shop)}へのちょっかいは半額。${lead.id === s.id ? '<b>あなたが狙われる番！</b>' : `逆転まであと <b>${yen(score(lead) - score(s))}</b>`}</div>`); }
-    if (st.day >= 1) html += `<div style="padding:0 10px"><button class="pbtn sub" onclick="snapShop()">お店の写真・アルバム（${(G.album || []).length}枚）</button></div>`;
+    if (st.day >= 1 && (loadMe().seasons || 0) >= 1) html += `<div style="padding:0 10px"><button class="pbtn sub" onclick="snapShop()">お店の写真・アルバム（${(G.album || []).length}枚）</button></div>`;
     if (st.day < DAYS && s.hist.length) { const h = s.hist[s.hist.length - 1], fin = st.day + 1 === DAYS, cust = Math.round((h.cust || 0) * (fin ? 1.5 : 1) * ((st.nev && st.nev.lam) || 1)), cap = Math.round(((fin ? 1.3 : 1) * (0.7 + 0.1 * (s.reno - 1) + s.staff.reduce((a, c) => a + 0.12 + 0.05 * c.spd, 0))) * 60 + (fin ? 15 : 7) * 3), lost = Math.max(0, cust - cap), mg = Math.max(0, s.price - s.unit);
       html += W('あしたの作戦', `<div>予想のお客 <b>約${cust}人</b>${fin ? '（大勝負デーで1.5倍）' : ''}${st.nev && st.nev.lam && st.nev.lam !== 1 ? `（${esc(st.nev.name)}で${st.nev.lam > 1 ? '+' : ''}${Math.round((st.nev.lam - 1) * 100)}%）` : ''}・いまの人手でさばけるのは約${cap}人</div>${lost > 0 ? `<div class="neg">このままだと約${lost}人が帰りそう（約−${yen(lost * mg)}）</div><div class="note" style="margin-top:2px">バイト1人なら約21人さばける（¥3,000）・スタッフを雇うと約18人（日給${yen(s.cands && s.cands[0] ? s.cands[0].wage : 2500)}）・まとめ会計は押すたび3人${fin ? '（あしたはゲージ2倍速）' : ''}</div>` : '<div class="pos">いまの人手でさばけそう</div>'}<div class="note">仕込みのおすすめ：約${Math.round(Math.min(cust, cap + 10) * 1.05)}個（いま${s.stock}個）</div>`); }
     if (st.nev) html += W(`${st.day === 0 ? '今日' : 'あした'}の予報：${esc(st.nev.name)}`, `<div class="note">${esc(st.nev.text)}</div>${isGP(st.day + 1) ? '<div class="note" style="color:#f08a3c">あしたはグルメグランプリ！</div>' : ''}`);
     html += `<div style="padding:0 10px 20px"><button class="pbtn sub" onclick="closeSheet()">とじる（お店を見ながら準備）</button>
-      <button class="pbtn go" ${ready ? 'disabled' : ''} onclick="toHost({t:'ready'})">${ready ? '○ 準備OK（みんなを待ってる）' : '準備OK！（全員OKで開店）'}</button></div>`;
+      ${!ready && recStock(s, st).need > 0 ? `<button class="pbtn go" onclick="quickReady()">おすすめどおり しこんで準備OK<small>あと${recStock(s, st).need}個しこむ・値段はそのままでOK</small></button>${s.stock ? `<button class="pbtn sub" onclick="toHost({t:'ready'})">このまま準備OK（仕込み${s.stock}個）</button>` : ''}` : `<button class="pbtn go" ${ready ? 'disabled' : ''} onclick="toHost({t:'ready'})">${ready ? '○ 準備OK（みんなを待ってる）' : '準備OK！（全員OKで開店）'}</button>`}</div>`;
     out(html);
     return;
   }
@@ -2698,7 +2703,12 @@ function frame(ts) {
   const ab = $('#avatars');
   AVATARS.forEach(a => { const d = document.createElement('img'); d.src = 'assets/' + a + '.png'; d.className = 'av' + (a === G.avatar ? ' on' : ''); d.onclick = () => { G.avatar = a; [...ab.children].forEach(e => e.classList.remove('on')); d.classList.add('on'); }; ab.appendChild(d); });
   const room = new URLSearchParams(location.search).get('room');
-  if (room) { $('#iCode').value = room.toUpperCase().slice(0, 4); lmsg('招待コードが入ってる。なまえとお店の名前を入れて「参加」'); }
+  if (room) { const code = room.toUpperCase().slice(0, 4); $('#iCode').value = code; lmsg('');
+    const inv = document.createElement('div'); inv.className = 'win invite'; inv.innerHTML = `<div class="ttl">友だちの部屋に招待されてる</div><div class="bd"><div style="text-align:center;font-size:13px">部屋コード <b style="letter-spacing:.2em">${esc(code)}</b></div><label>あなたのなまえ</label><input id="iName2" maxlength="8" placeholder="たろう"><button class="pbtn go" id="bJoin2">この部屋に入る</button><div class="note" style="text-align:center">お店のジャンルや見た目はおまかせでOK。待合室で変えられる</div></div>`;
+    $('#sLobby .hero').before(inv); $('#iName2').value = $('#iName').value; inv.querySelector('.bd').appendChild($('#lmsg'));
+    $('#iName2').addEventListener('input', () => { $('#iName').value = $('#iName2').value; });
+    $('#bJoin2').onclick = () => { $('#iName').value = $('#iName2').value; $('#bJoin').click(); };
+    const mine = $('#bHost').closest('.win'); if (mine) mine.querySelector('.ttl').textContent = 'あなたのお店（おまかせでもOK）'; }
   const ready = () => {
     G.name = $('#iName').value.trim().slice(0, 8);
     G.shop = $('#iShop').value.trim().slice(0, 10) || (G.name ? G.name + '商店' : '');

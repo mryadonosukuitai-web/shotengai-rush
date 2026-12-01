@@ -192,7 +192,7 @@ function townAward(st, s) {
 // 友だちからのいいね
 function townGift(n) { const T = loadTown(); T.mat.coin += Math.max(0, Math.min(5, +n || 0)); saveTown(T); if (TV && !TV.ro) { TV.T.mat.coin = T.mat.coin; townUI(); } }
 // 待合室で友だちに見せる用（中身だけ）
-function townPack() { const T = loadTown(); return {t:'town', lv:townLv(T), d:JSON.stringify({g:T.g, gr:T.gr, found:T.found, nig:townNig(T)})}; }
+function townPack() { const T = loadTown(); if (!Object.keys(T.g).length && !Object.keys(T.gr).length) return {t:'noop'}; return {t:'town', lv:townLv(T), d:JSON.stringify({g:T.g, gr:T.gr, found:T.found, nig:townNig(T)})}; }
 function viewTown(id) {
   const s = G.st && G.st.shops.find(x => x.id === id); if (!s || !s.town) return;
   let d; try { d = JSON.parse(s.town); } catch (e) { return; }
@@ -442,6 +442,6 @@ function townBind() {
   $('#tBack').onclick = closeTown;
   addEventListener('resize', () => { if (TV) { townResize(); townFit(); } });
 }
-function townLobbyNote() { const e = $('#lTown'); if (!e) return; const T = loadTown(); const lv = townLv(T); e.innerHTML = Object.keys(T.g).length ? `<div style="margin-top:6px">いま <b>Lv${lv + 1} ${esc(TOWN_LV[lv][1])}</b>・名所${T.found.length}/${SPOTS.length}</div>` : ''; }
+function townLobbyNote() { const e = $('#lTown'); if (!e) return; const T = loadTown(); const card = e.closest('.win'); if (card) card.style.display = (Object.keys(T.g).length || T.awarded.length || (typeof loadMe === 'function' && (loadMe().seasons || 0) >= 1)) ? '' : 'none'; const lv = townLv(T); e.innerHTML = Object.keys(T.g).length ? `<div style="margin-top:6px">いま <b>Lv${lv + 1} ${esc(TOWN_LV[lv][1])}</b>・名所${T.found.length}/${SPOTS.length}</div>` : ''; }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { if ($('#tcv')) townBind(); }); else if ($('#tcv')) townBind();
 setTimeout(townLobbyNote, 300);
