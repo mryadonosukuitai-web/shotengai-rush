@@ -1144,7 +1144,7 @@ function onMsg(m) {
     case 'news': addNews(m.text); break;
     case 'toast': onToast(m.text); break;
     case 'result': saveMe(m); break;
-    case 'fireworks': SND.play('oiei'); celebrate('おーいえー！！', '', m.text); { const w = $('#roomWrap'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); } G.fw = 3.5; if (navigator.vibrate) navigator.vibrate([30, 30, 30, 30, 60]); break;
+    case 'fireworks': SND.play('oiei'); burst(60); celebrate('おーいえー！！', '', m.text); { const w = $('#roomWrap'); w.classList.remove('flash'); void w.offsetWidth; w.classList.add('flash'); } G.fw = 3.5; if (navigator.vibrate) navigator.vibrate([30, 30, 30, 30, 60]); break;
     case 'combo': celebrate('エンチャント発見！', '', m.names.map((n, i) => `「${n}」${m.texts[i].split('：')[1] || ''}`).join(' ')); break;
     case 'choice': SND.play('choice'); G.choice = {k:m.k, q:m.q, a:m.a, b:m.b, until:Date.now() + 15000}; if (navigator.vibrate) navigator.vibrate(40); renderGame(); break;
     case 'gacha': celebrate(`${m.star} GET!`, `<img src="${ART.img[m.id] ? ART.img[m.id].src : 'assets/' + m.id + '.png'}" style="height:${m.star.length >= 3 ? 84 : 60}px;vertical-align:middle${m.star.length >= 3 ? ';filter:drop-shadow(0 0 8px #ffe04a)' : ''}">`, `限定の飾り「${m.name}」・お店に飾ったよ`); if (0) toast(`${m.star} 限定の飾り「${m.name}」が届いた！ お店に飾ったぜー！`); break;
@@ -1280,6 +1280,7 @@ function onToast(t) {
 const celeQ = [];
 function celebrate(big, icon, msg) {
   if ($('#sheet').classList.contains('on') || $('#cele').classList.contains('on') || (G.choice && Date.now() < G.choice.until)) { if (celeQ.length < 4) celeQ.push([big, icon, msg, Date.now()]); if (G.choice) setTimeout(flushCele, 2000); return; }
+  if (/ランクアップ|自己ベスト|LEVEL|NEW|GET/.test(big)) burst(34);
   if (big !== 'おーいえー！！') SND.play(big === 'LEVEL UP!' ? 'level' : /GET/.test(big) ? 'sparkle' : /SOS/.test(big) ? 'alarm' : 'fanfare');
   const c = $('#cele');
   $('#celeBig').textContent = big; if (String(icon).startsWith('<img')) $('#celeIcon').innerHTML = icon; else $('#celeIcon').textContent = icon; c.classList.toggle('huge', big === 'おーいえー！！' || String(icon).startsWith('<img')); c.classList.toggle('dark', String(icon).startsWith('<img')); $('#celeMsg').textContent = msg; if (msg && !(big === 'おーいえー！！' || String(icon).startsWith('<img'))) $('#msgbar').textContent = icon + ' ' + msg;
@@ -2427,6 +2428,26 @@ function mapCrowd(st) {
   let wanderers = mapWalkers.filter(a => a.st === 'wander').length;
   while (wanderers < want) { const p = pick(MAP.walk); mapWalkers.push({x:p[0], y:p[1], img:'c' + rnd(1, 8), path:[pick(MAP.walk)], st:'wander', seed:Math.random() * 10, tour:(st.street.built.includes('tourist') && Math.random() < 0.35)}); wanderers++; }
 }
+// ===== 光と時間（昼→夕方→夜）と、街の小さな動き =====
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function skyNow(st) {
+  if (!st) return {dark:0, warm:0};
+  if (st.ph === 'day') { const p = 1 - st.tl / Math.max(1, st.tmax); return {warm:smooth(0.42, 0.66, p) * (1 - smooth(0.82, 1, p) * 0.6), dark:smooth(0.62, 1, p) * 0.62}; }
+  if (st.ph === 'report' && st.day === 0) return {warm:0.12, dark:0};
+  return {warm:0.05, dark:0.62};
+}
+let FX = {steam:[], petal:[], spark:[], confetti:[]};
+function skyOverlay(sk) {
+  if (sk.warm > 0.01) { ctx.fillStyle = `rgba(255,140,70,${(sk.warm * 0.2).toFixed(3)})`; ctx.fillRect(0, 0, LW, LH); }
+  if (sk.dark > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${Math.round(255 - 205 * sk.dark)},${Math.round(255 - 195 * sk.dark)},${Math.round(255 - 120 * sk.dark)},1)`; ctx.fillRect(0, 0, LW, LH); ctx.restore(); }
+}
+function glow(x, y, r, a, col = '255,190,110') { if (a <= 0.01) return; const g2 = ctx.createRadialGradient(x, y, 0, x, y, r); g2.addColorStop(0, `rgba(${col},${a})`); g2.addColorStop(0.45, `rgba(${col},${a * 0.35})`); g2.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g2; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+// ドットの紙吹雪（ランクアップ・花火・大喜びのとき）
+function burst(n = 40) { for (let i = 0; i < n; i++) FX.confetti.push({x:LW * (0.25 + Math.random() * 0.5), y:LH * 0.35, vx:(Math.random() - 0.5) * 90, vy:-40 - Math.random() * 70, t:0, c:pick(['#ffd96b', '#ff7a8a', '#8fd3ff', '#b8ff8a', '#ffffff', '#f4a7ff']), r:Math.random() * 6}); }
+function drawFx(dt) {
+  for (const p of FX.confetti) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 70 * dt; p.vx *= 0.99; p.r += dt * 8; ctx.globalAlpha = Math.max(0, 1 - p.t / 2.2); ctx.fillStyle = p.c; const w = 1 + Math.abs(Math.sin(p.r)) * 1.6; ctx.fillRect(Math.round(p.x), Math.round(p.y), w, 1.8); }
+  ctx.globalAlpha = 1; FX.confetti = FX.confetti.filter(p => p.t < 2.2);
+}
 function drawMap(dt) {
   const st = G.st, s = me(); if (!s || !ART.ready || !ART.img.map_base) return;
   animTime += dt;
@@ -2436,7 +2457,7 @@ function drawMap(dt) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#d3dabd'; ctx.fillRect(0, 0, LW, LH);
   ctx.drawImage(ART.img.map_base, 0, MAP.crop[0], 1254, MAP.crop[1] - MAP.crop[0], 0, 0, 1254 * k, (MAP.crop[1] - MAP.crop[0]) * k);
-  const items = [], labels = [];
+  const items = [], labels = [], lotsDrawn = [];
   const B = st.street.built;
   // 広場のもの
   const put = (name, p, w, lift = 0) => { const im = ART.img[name]; if (!im) return; const [x, y] = mp(p); const W = w * k, H = W * im.naturalHeight / im.naturalWidth; items.push({y:p[1], f:() => ctx.drawImage(im, x - W / 2, y - H - lift * k, W, H)}); };
@@ -2455,6 +2476,7 @@ function drawMap(dt) {
     const [cx, cy] = MAP.lots[i];
     const W = 190 * k, H = W * im.naturalHeight / im.naturalWidth;
     const [x, y] = mp([cx, cy + 62]);
+    lotsDrawn.push({x, y, W, H, L, i});
     // 行列：売れてる店の前に、お客が広場のほうへ並ぶ
     if (L.shop && open) { const n = Math.min(7, L.shop.queue || 0), fx = i < 5 ? -1 : 1; for (let j = 0; j < n; j++) items.push({y:cy + 70 + j * 4, f:() => { const cimg = ART.img['c' + (1 + (j * 3 + i) % 8)]; if (!cimg) return; const hh = 46 * k, ww = hh * cimg.naturalWidth / cimg.naturalHeight; const qx = x - fx * (W * 0.12 + j * 8.5), qy = y + 7 + j * 4.2; ctx.drawImage(cimg, qx - ww / 2, qy - hh, ww, hh); }}); }
     items.push({y:cy + 62, f:() => {
@@ -2504,9 +2526,28 @@ function drawMap(dt) {
   }
   mapWalkers = mapWalkers.filter(a => !a.gone);
   items.sort((a, b) => a.y - b.y).forEach(t => t.f());
+  // 湯気：ラーメン屋・サウナ・温泉・パン屋・居酒屋・たこ焼き屋・カフェの屋根から
+  const STEAMY = {ramen:1, sauna:1.3, onsen:1.3, bakery:0.8, izakaya:0.8, takoyaki:0.9, cafe:0.6};
+  for (const d of lotsDrawn) { const gk = d.L.shop && (st.shops.find(x => x.id === d.L.shop.id) || {}).genre; const r = STEAMY[gk] || 0; if (r && Math.random() < dt * 2.2 * r) FX.steam.push({x:d.x + (d.i < 5 ? 1 : -1) * d.W * 0.18 + (Math.random() - 0.5) * 4, y:d.y - d.H * 0.9, t:0, s:0.6 + Math.random() * 0.6}); }
+  for (const p of FX.steam) { p.t += dt; p.y -= 7 * dt; p.x += Math.sin(p.t * 2 + p.s * 5) * 3 * dt + 2 * dt; const a = 0.45 * (1 - p.t / 2.6); ctx.fillStyle = `rgba(255,255,255,${Math.max(0, a).toFixed(3)})`; const z = 1.2 + p.t * 1.6 * p.s; ctx.beginPath(); ctx.arc(p.x, p.y, z, 0, 7); ctx.fill(); }
+  FX.steam = FX.steam.filter(p => p.t < 2.6);
+  // 花びら（昼）と噴水のきらきら
+  const sk = skyNow(st);
+  if (sk.dark < 0.3 && FX.petal.length < 14 && Math.random() < dt * 3) FX.petal.push({x:-5, y:Math.random() * LH * 0.8, vx:10 + Math.random() * 12, vy:3 + Math.random() * 4, t:0, c:pick(['#ffd1dc', '#ffffff', '#ffe9a8'])});
+  for (const p of FX.petal) { p.t += dt; p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.t * 3) * 6) * dt; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1.4, 1); }
+  FX.petal = FX.petal.filter(p => p.x < LW + 5 && p.t < 20);
+  if ((st.act || 0) >= 60) { const [fx0, fy0] = mp(MAP.spot.fountain); if (Math.random() < dt * 14) FX.spark.push({x:fx0 + (Math.random() - 0.5) * 14 * k / 0.15 * 0.15, y:fy0 - 14 - Math.random() * 10, t:0}); }
+  for (const p of FX.spark) { p.t += dt; p.y += 8 * dt; ctx.globalAlpha = Math.max(0, 1 - p.t / 0.8); ctx.fillStyle = '#e8fbff'; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+  ctx.globalAlpha = 1; FX.spark = FX.spark.filter(p => p.t < 0.8);
+  // 夕方〜夜：空の色を重ねて、窓・ちょうちん・ステージに灯り
+  skyOverlay(sk);
+  if (sk.dark > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const a = sk.dark;
+    for (const d of lotsDrawn) { if (!d.L.shop && !d.L.fac) continue; const fl = 0.92 + Math.sin(animTime * 3 + d.i) * 0.08; glow(d.x, d.y - d.H * 0.3, d.W * 0.42, 0.95 * a * fl); glow(d.x, d.y - d.H * 0.6, d.W * 0.3, 0.6 * a * fl); glow(d.x, d.y + 6, d.W * 0.6, 0.45 * a, '255,170,90'); }
+    if (B.includes('lantern')) for (const p of MAP.spot.lantern) { const [lx, ly] = mp(p); glow(lx, ly - 55 * k, 22, 1.1 * a * (0.9 + Math.sin(animTime * 4 + lx) * 0.1), '255,150,90'); }
+    if (B.includes('stage')) { const [sx, sy] = mp(MAP.spot.stage); glow(sx, sy - 40 * k, 46, 0.7 * a, '255,220,160'); }
+    ctx.restore(); }
+  drawFx(dt);
   labels.forEach(f => f());
-  // 夜
-  if (!open) { ctx.fillStyle = 'rgba(40,30,80,.32)'; ctx.fillRect(0, 0, LW, LH); }
   // 見出し
   const sg = stageOf2(st.act || 0);
   ctx.font = `7px "DotGothic16",sans-serif`; ctx.textAlign = 'center';
@@ -2524,9 +2565,18 @@ function drawMap(dt) {
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { agents = agents.filter(x => x.st === 'eat').slice(0, 4); bubbles = []; pops = []; seatTaken = new Set(agents.map(x => x.seat && x.seat.join()).filter(Boolean)); } });
 let lastT = 0;
+// 店の中：外が暗くなると、店の中は灯りで暖かく見える
+function roomAmbience(dt) {
+  if (!ART.ready) return; const sk = skyNow(G.st);
+  ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0);
+  if (sk.warm > 0.01) { ctx.fillStyle = `rgba(255,150,80,${(sk.warm * 0.12).toFixed(3)})`; ctx.fillRect(0, 0, LW, LH); }
+  if (sk.dark > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; const d = sk.dark * 0.45; ctx.fillStyle = `rgb(${Math.round(255 - 150 * d)},${Math.round(255 - 160 * d)},${Math.round(255 - 90 * d)})`; ctx.fillRect(0, 0, LW, LH); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(LW * 0.5, LH * 0.45, LW * 0.6, 0.16 * sk.dark, '255,190,120'); ctx.restore(); }
+  drawFx(dt);
+}
 function frame(ts) {
   const dt = Math.min(0.05, (ts - (lastT || ts)) / 1000); lastT = ts;
-  try { if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) { if (G.view === 'map' && ART.ready && ART.img.map_base) drawMap(dt); else drawRoom(dt); } } catch (e) { console.error(e); }
+  try { if (G.st && G.st.ph !== 'lobby' && $('#game').classList.contains('on')) { if (G.view === 'map' && ART.ready && ART.img.map_base) drawMap(dt); else { drawRoom(dt); roomAmbience(dt); } } } catch (e) { console.error(e); }
   requestAnimationFrame(frame);
 }
 
