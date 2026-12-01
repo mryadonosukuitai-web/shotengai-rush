@@ -38,6 +38,22 @@ const RECIPES = {
   'veg+rice': ['ビビンバ', '', 6, 210],
   'veg+cheese': ['シーザーサラダ', '', 5, 190],
   'fruit+rice': ['いちご大福', '', 8, 240],
+  // 2つの材料なら、どの組み合わせでも何かできる（v8.5で12品追加）
+  'wheat+veg': ['焼き餃子', '', 6, 210], 'wheat+rice': ['ライスバーガー', '', 6, 230], 'egg+veg': ['ニラ玉', '', 4, 170], 'egg+fruit': ['フルーツパフェ', '', 7, 250],
+  'egg+cheese': ['チーズオムレツ', '', 5, 190], 'milk+meat': ['クリームシチュー', '', 6, 230], 'milk+veg': ['コーンポタージュ', '', 4, 160], 'milk+rice': ['クリームリゾット', '', 6, 220],
+  'meat+fruit': ['酢豚', '', 6, 240], 'veg+fruit': ['フルーツサラダ', '', 4, 170], 'fruit+cheese': ['いちごのカッサータ', '', 7, 260], 'rice+cheese': ['チーズドリア', '', 7, 250],
+  // ジャンル専用メニュー（v8.5で各2品追加）
+  'onsen_ice': ['湯上がりソフトクリーム', '', 7, 260], 'onsen_massage': ['マッサージチェア', '', 8, 330],
+  'sauna_cold': ['キンキン水風呂', '', 7, 260], 'sauna_tent': ['テントサウナ', '', 8, 330],
+  'tako_cheese': ['チーズたこ焼き', '', 6, 240], 'tako_okonomi': ['お好み焼き', '', 7, 320],
+  'iza_karaage': ['唐揚げ', '', 7, 240], 'iza_sashimi': ['刺身盛り合わせ', '', 8, 340],
+  'dag_tsukami': ['駄菓子つかみ取り', '', 7, 240], 'dag_gacha': ['ガチャガチャ', '', 8, 320],
+  'rec_cd': ['中古CD', '', 7, 240], 'rec_player': ['レコードプレーヤー', '', 8, 340],
+  'salon_perm': ['パーマ', '', 7, 250], 'salon_bridal': ['ブライダルヘア', '', 8, 340],
+  'tai_cheese': ['チーズたい焼き', '', 6, 230], 'tai_parfait': ['たい焼きパフェ', '', 7, 300],
+  'curry_katsu': ['カツカレー', '', 7, 260], 'curry_soup': ['スープカレー', '', 8, 330],
+  'furu_sukajan': ['ヴィンテージスカジャン', '', 7, 260], 'furu_leather': ['ヴィンテージ革ジャン', '', 8, 340],
+  'photo_kimono': ['着物で記念撮影', '', 7, 210], 'photo_studio': ['スタジオ撮影', '', 8, 280],
   'start_onsen': ['入浴', '', 3, 100], 'onsen_egg': ['温泉たまご', '', 5, 180], 'onsen_milk': ['フルーツ牛乳', '', 6, 230], 'onsen_manju': ['温泉まんじゅう', '', 8, 300],
   'start_sauna': ['サウナ', '', 3, 100], 'sauna_oropo': ['オロポ', '', 5, 180], 'sauna_loyly': ['ロウリュ', '', 6, 230], 'sauna_meshi': ['サ飯', '', 8, 300],
   'start_takoyaki': ['たこ焼き', '', 3, 100], 'tako_negi': ['ねぎだこ', '', 6, 200], 'tako_akashi': ['明石焼き', '', 8, 270],
@@ -163,17 +179,17 @@ const GENRES = [
   {id:'ramen', name:'ラーメン屋', icon:'', look:'b_ramen', start:'start_ramen', text:'材料2つを組み合わせて、メニューを自由に開発できる'},
   {id:'korean', name:'韓国料理', icon:'', look:'b_korean', start:'start_korean', text:'材料2つを組み合わせて、メニューを自由に開発できる'},
   {id:'wagashi', name:'和菓子屋', icon:'', look:'b_wagashi', start:'start_wagashi', text:'材料2つを組み合わせて、メニューを自由に開発できる'},
-  {id:'onsen', name:'温泉', icon:'', look:'b_onsen', start:'start_onsen', sp:['onsen_egg', 'onsen_milk', 'onsen_manju'], spill:true, text:'お客が集まりやすい。湯上がりのお客が近所の店にも流れる'},
-  {id:'sauna', name:'サウナ', icon:'', look:'b_sauna', start:'start_sauna', sp:['sauna_oropo', 'sauna_loyly', 'sauna_meshi'], spill:true, text:'お客が集まりやすい。ととのったお客が近所の店にも流れる'},
-  {id:'takoyaki', name:'たこ焼き屋', icon:'', look:'b_takoyaki', start:'start_takoyaki', sp:['tako_negi', 'tako_akashi'], fast:true, text:'焼くのが速い。安くてたくさん売る店'},
-  {id:'izakaya', name:'居酒屋', icon:'', look:'b_izakaya', start:'start_izakaya', sp:['iza_edamame', 'iza_beer'], late:true, text:'営業の後半ほどお客が増える'},
-  {id:'dagashi', name:'駄菓子屋', icon:'', look:'b_dagashi', start:'start_dagashi', sp:['dag_ramune', 'dag_kuji'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
-  {id:'record', name:'レコード屋', icon:'', look:'b_record', start:'start_record', sp:['rec_cassette', 'rec_new'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
-  {id:'salon', name:'美容室', icon:'', look:'b_salon', start:'start_salon', sp:['salon_color', 'salon_spa'], noWaste:true, text:'仕込みは薬剤。腐りにくい（捨てるのは2割だけ）'},
-  {id:'taiyaki', name:'たい焼き屋', icon:'', look:'b_taiyaki', start:'start_taiyaki', sp:['tai_custard', 'tai_matcha'], fast:true, text:'焼くのが速い。行列をどんどんさばける'},
-  {id:'curry', name:'カレー屋', icon:'', look:'b_curry', start:'start_curry', sp:['curry_aigake', 'curry_naan'], steady:true, text:'常連がつく。日がたつほどお客が増える'},
-  {id:'furugi', name:'古着屋', icon:'', look:'b_furugi', start:'start_furugi', sp:['furu_aloha', 'furu_denim'], noWaste:true, text:'服は腐らない（捨てるのは2割だけ）'},
-  {id:'photo', name:'写真館', icon:'', look:'b_photo', start:'start_photo', sp:['photo_film', 'photo_album'], spill:true, text:'お客が集まりやすい。撮影帰りのお客が近所の店にも流れる'},
+  {id:'onsen', name:'温泉', icon:'', look:'b_onsen', start:'start_onsen', sp:['onsen_egg', 'onsen_milk', 'onsen_ice', 'onsen_manju', 'onsen_massage'], spill:true, text:'お客が集まりやすい。湯上がりのお客が近所の店にも流れる'},
+  {id:'sauna', name:'サウナ', icon:'', look:'b_sauna', start:'start_sauna', sp:['sauna_oropo', 'sauna_loyly', 'sauna_cold', 'sauna_meshi', 'sauna_tent'], spill:true, text:'お客が集まりやすい。ととのったお客が近所の店にも流れる'},
+  {id:'takoyaki', name:'たこ焼き屋', icon:'', look:'b_takoyaki', start:'start_takoyaki', sp:['tako_negi', 'tako_cheese', 'tako_okonomi', 'tako_akashi'], fast:true, text:'焼くのが速い。安くてたくさん売る店'},
+  {id:'izakaya', name:'居酒屋', icon:'', look:'b_izakaya', start:'start_izakaya', sp:['iza_edamame', 'iza_karaage', 'iza_beer', 'iza_sashimi'], late:true, text:'営業の後半ほどお客が増える'},
+  {id:'dagashi', name:'駄菓子屋', icon:'', look:'b_dagashi', start:'start_dagashi', sp:['dag_ramune', 'dag_tsukami', 'dag_kuji', 'dag_gacha'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
+  {id:'record', name:'レコード屋', icon:'', look:'b_record', start:'start_record', sp:['rec_cassette', 'rec_cd', 'rec_new', 'rec_player'], noWaste:true, text:'売れ残りが腐りにくい（捨てるのは2割だけ）'},
+  {id:'salon', name:'美容室', icon:'', look:'b_salon', start:'start_salon', sp:['salon_color', 'salon_perm', 'salon_spa', 'salon_bridal'], noWaste:true, text:'仕込みは薬剤。腐りにくい（捨てるのは2割だけ）'},
+  {id:'taiyaki', name:'たい焼き屋', icon:'', look:'b_taiyaki', start:'start_taiyaki', sp:['tai_custard', 'tai_cheese', 'tai_parfait', 'tai_matcha'], fast:true, text:'焼くのが速い。行列をどんどんさばける'},
+  {id:'curry', name:'カレー屋', icon:'', look:'b_curry', start:'start_curry', sp:['curry_aigake', 'curry_katsu', 'curry_naan', 'curry_soup'], steady:true, text:'常連がつく。日がたつほどお客が増える'},
+  {id:'furugi', name:'古着屋', icon:'', look:'b_furugi', start:'start_furugi', sp:['furu_aloha', 'furu_sukajan', 'furu_denim', 'furu_leather'], noWaste:true, text:'服は腐らない（捨てるのは2割だけ）'},
+  {id:'photo', name:'写真館', icon:'', look:'b_photo', start:'start_photo', sp:['photo_film', 'photo_kimono', 'photo_album', 'photo_studio'], spill:true, text:'お客が集まりやすい。撮影帰りのお客が近所の店にも流れる'},
 ];
 const GP = id => GENRES.find(g => g.id === id) || {};
 // そのジャンルで使えるレシピか（ほかのジャンル専用のメニューは持ち越さない）
@@ -604,7 +620,7 @@ class Host {
     this.day++; this.ev = this.nev || EVENTS[0]; this.nev = null;
     this.trend = this.day >= 3 ? (this.ntrend || pickTrend()) : null; this.shun = this.day >= 3 ? (this.nshun || pick(ING)[0]) : null;
     for (const s of this.shops) { s.streak = s.lastCur === s.cur ? (s.streak || 1) + 1 : 1; s.lastCur = s.cur;
-      const U = URA[s.genre], sp = GP(s.genre).sp; if (U && sp && sp.every(k => s.menus.includes(k)) && s.rep >= 0.62 && this.day >= 4 && !s.menus.includes(U)) { s.menus.push(U); this.zukan.add(U); this.say(`${s.shop}の常連さんが「裏メニュー」をこっそり教えてくれた…！「${menu(U).name}」`); this.toast(s, `裏メニュー「${menu(U).name}」が開発された！メニュータブで看板にできる`); } }
+      const U = URA[s.genre], sp = GP(s.genre).sp; if (U && sp && sp.filter(k => s.menus.includes(k)).length >= 2 && s.rep >= 0.62 && this.day >= 4 && !s.menus.includes(U)) { s.menus.push(U); this.zukan.add(U); this.say(`${s.shop}の常連さんが「裏メニュー」をこっそり教えてくれた…！「${menu(U).name}」`); this.toast(s, `裏メニュー「${menu(U).name}」が開発された！メニュータブで看板にできる`); } }
     this.mkt = this.nmkt || newMarket(); this.peak = 8 + Math.random() * 36; this.surge = null;
     this.surgeAt = this.day >= 2 && Math.random() < 0.55 ? 12 + Math.random() * 34 : null;
     this.gourmetAt = !this.gourmetDone && this.day >= 3 && this.day < DAYS && Math.random() < 0.45 ? 20 + Math.random() * 25 : null;
@@ -1779,7 +1795,7 @@ function panelHTML(tab, s, st) {
         : GP(s.genre).sp ? (() => { const left = GP(s.genre).sp.filter(k => !s.menus.includes(k)).length; return left ? `<button class="pbtn go" style="margin-top:0" onclick="toHost({t:'act',a:'dev',x:'wheat',y:'egg'})">新メニューを開発<small>${GP(s.genre).name}の新メニュー・あと${left}品・−${yen(DEV_COST)}</small></button>` : (URA[s.genre] && !s.menus.includes(URA[s.genre]) ? `<div class="note">ふつうのメニューは全部そろった。<b>人気${Math.round(0.62 * 100)}点以上</b>で4日目をむかえると、常連さんが何かを教えてくれる…（いま${Math.round(s.rep * 100)}点）</div>` : '<div class="note">メニューは全部そろった。下の「磨く」でおいしくできる</div>'); })()
         : `<button class="pbtn go" data-a="dev" style="margin-top:0">新メニューを開発<small>材料を2つえらぶ・−${yen(DEV_COST)}</small></button>`) +
       `<div class="note" style="margin-top:8px">タップで看板メニューを切りかえ　図鑑 ${st.zukan.filter(k => !k.startsWith('start')).length}/${ZUKAN_TOTAL}</div>` +
-      s.menus.map(menu).map(m => `<div class="mcard ${m.key === s.cur ? 'on' : ''}" data-k="${m.key}"><div class="e">${m.ic}</div><div class="r"><b>${esc(m.name)}</b>${m.key === s.cur ? '　<span style="color:#f08a3c">販売中</span>' : ''}${catOf(m.key) === trendNow(st) ? '<span class="mbadge tr">流行</span>' : ''}${(() => { const f = mktOf(st.ph === 'day' ? st.mkt : st.nmkt, m.key); return f < 0.95 ? '<span class="mbadge sh">安</span>' : f > 1.05 ? '<span class="mbadge hi">高</span>' : ''; })()}${shunNow(st) && m.key.split('+').includes(shunNow(st)) ? '<span class="mbadge sh">旬</span>' : ''}${/_ura$/.test(m.key) ? '<span class="mbadge ura">裏</span>' : ''}${m.key.split('+').length === 3 ? '<span class="mbadge ura">かくし</span>' : ''}<br>おいしさ ${'★'.repeat(Math.min(11, m.appeal))}${m.key === s.cur && tired(s) > 0 ? `<span class="neg">（${s.streak}日連続で飽きられ中）</span>` : m.key === s.cur && (s.streak || 0) >= 3 ? '<span class="note">（3日連続。そろそろ飽きられる）</span>' : ''}<br>原価${yen(m.cost)}・目安${yen(m.ref)}${((s.mlv || {})[m.key] || 0) ? `・<b>Lv${s.mlv[m.key]}</b>` : ''}</div>${((s.mlv || {})[m.key] || 0) < MLV_MAX ? `<button class="pbtn sub mpol" onclick="event.stopPropagation();toHost({t:'act',a:'polish',k:'${m.key}'})">磨く<small>${yen(polishCost(s, m.key))}</small></button>` : '<span class="note">極めた</span>'}</div>`).join('');
+      s.menus.map(menu).map(m => `<div class="mcard ${m.key === s.cur ? 'on' : ''}" data-k="${m.key}"><div class="e">${m.ic}</div><div class="r"><b>${esc(m.name)}</b>${m.key === s.cur ? '　<span style="color:#f08a3c">販売中</span>' : ''}${catOf(m.key) === trendNow(st) ? '<span class="mbadge tr">流行</span>' : ''}${(() => { const f = mktOf(st.ph === 'day' ? st.mkt : st.nmkt, m.key); return f < 0.95 ? '<span class="mbadge sh">安</span>' : f > 1.05 ? '<span class="mbadge hi">高</span>' : ''; })()}${shunNow(st) && m.key.split('+').includes(shunNow(st)) ? '<span class="mbadge sh">旬</span>' : ''}${/_ura$/.test(m.key) ? '<span class="mbadge ura">裏</span>' : ''}${m.key.split('+').length === 3 ? '<span class="mbadge ura">かくし</span>' : ''}<br>おいしさ ${'★'.repeat(Math.min(11, m.appeal))}${m.key === s.cur && tired(s) > 0 ? `<span class="neg">（${s.streak}日連続で飽きられ中）</span>` : m.key === s.cur && (s.streak || 0) >= 3 ? '<span class="note">（3日連続。そろそろ飽きられる）</span>' : ''}<br>原価${yen(m.cost)}・目安${yen(m.ref)}${((s.mlv || {})[m.key] || 0) ? `・<b>Lv${s.mlv[m.key]}</b>` : ''}</div>${((s.mlv || {})[m.key] || 0) < MLV_MAX ? `<button class="pbtn sub mpol" onclick="event.stopPropagation();toHost({t:'act',a:'polish',k:'${m.key}'})">磨く<small>おいしさ+1<br>${yen(polishCost(s, m.key))}</small></button>` : '<span class="note">極めた</span>'}</div>`).join('');
     case 'staff': {
       const card = (c, i, mine) => `<div class="mcard"><div class="e"><img src="assets/i_staff.png" style="height:34px;${mine ? '' : 'opacity:.6'}" alt=""></div><div class="r"><b>${esc(c.name)}</b> Lv${c.lv}<br>接客 ${dots(c.spd)}<br>料理 ${dots(c.cook)}<br>毎日 <span class="neg">−${yen(c.wage)}</span>（日給）</div>
         <button class="pbtn ${mine ? 'sub' : ''}" style="width:74px;margin:0;padding:9px 0;font-size:13px" data-a="${mine ? 'fire' : 'hire'}" data-i="${i}">${mine ? 'さよなら' : '雇う'}</button></div>`;
